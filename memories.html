@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Our Memories ♡ — 3D Scroll Parallax Gallery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500;1,600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    user-select: none;
+    font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
+    color: #fff3f5;
+  }
+  canvas#gl {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  /* Right-side vertical scroll progress timeline dots */
+  .timeline {
+    position: fixed;
+    right: clamp(14px, 3vw, 28px);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    max-height: 62vh;
+    overflow-y: auto;
+    padding: 6px 4px;
+    scrollbar-width: none;
+  }
+  .timeline::-webkit-scrollbar { display: none; }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(248, 194, 210, 0.55);
+    background: rgba(255, 220, 230, 0.12);
+    cursor: pointer;
+    transition: transform 0.3s ease, background 0.3s ease, height 0.3s ease, border-color 0.3s ease;
+    flex-shrink: 0;
+  }
+  .dot.active {
+    height: 22px;
+    background: linear-gradient(180deg, #f8a4bc, #c43658);
+    border-color: #ffe3ec;
+    box-shadow: 0 0 12px rgba(224, 72, 112, 0.75);
+  }
+
+  /* Subtle top scroll hint */
+  .scroll-hint {
+    position: fixed;
+    top: clamp(14px, 3vh, 26px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: rgba(250, 206, 218, 0.72);
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+  .scroll-hint.fade { opacity: 0.25; }
+
+  /* Minimal floating bottom HUD */
+  .hud {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(14px, 3.2vh, 28px);
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    width: min(540px, 92vw);
+    pointer-events: none;
+  }
+
+  .caption-wrap {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .caption-input {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(245, 198, 210, 0.24);
+    color: #fde8ee;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: clamp(20px, 4.2vw, 27px);
+    text-align: center;
+    width: min(380px, 84vw);
+    padding: 2px 10px 4px;
+    outline: none;
+    text-shadow: 0 2px 14px rgba(175, 42, 76, 0.6);
+    transition: border-color 0.25s ease;
+  }
+  .caption-input:focus { border-bottom-color: rgba(255, 206, 220, 0.78); }
+  .caption-input::placeholder { color: rgba(248, 210, 220, 0.45); }
+
+  .controls {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(24, 6, 14, 0.66);
+    border: 1px solid rgba(235, 175, 190, 0.24);
+    backdrop-filter: blur(8px);
+  }
+
+  .pill-btn {
+    border: none;
+    background: rgba(154, 38, 66, 0.88);
+    color: #fff7f9;
+    font-family: inherit;
+    font-size: 12.8px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+  .pill-btn:hover { background: rgba(186, 48, 82, 0.98); transform: translateY(-1px); }
+  .pill-btn.ghost { background: rgba(255, 236, 240, 0.10); color: #f9d8e1; }
+  .pill-btn.ghost:hover { background: rgba(255, 236, 240, 0.20); }
+  .nav-count {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgba(252, 214, 224, 0.88);
+    padding: 0 4px;
+    min-width: 46px;
+    text-align: center;
+  }
+
+  /* Drag-and-drop overlay */
+  .drop-overlay {
+    position: fixed;
+    inset: 18px;
+    z-index: 20;
+    border-radius: 22px;
+    border: 2px dashed rgba(248, 176, 196, 0.78);
+    background: rgba(34, 8, 18, 0.74);
+    backdrop-filter: blur(6px);
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  .drop-overlay.active { opacity: 1; }
+  .drop-text {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-size: clamp(26px, 5vw, 38px);
+    color: #ffe8ef;
+    text-align: center;
+    padding: 0 20px;
+  }
+
+  #fileInput { display: none; }
+
+  .date-curtain {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: grid;
+    place-items: center;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.7s cubic-bezier(.4,0,.2,1);
+  }
+  .date-curtain.show { opacity: 1; pointer-events: auto; }
+  .date-curtain-text {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: clamp(26px, 5vw, 38px);
+    color: #fff0f4;
+    text-shadow: 0 2px 24px rgba(210, 44, 88, 0.78);
+    transform: translateY(10px);
+    opacity: 0;
+    transition: opacity 0.55s ease 0.15s, transform 0.55s ease 0.15s;
+  }
+  .date-curtain.show .date-curtain-text { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div class="scroll-hint" id="scrollHint">Scroll to explore memories ∨</div>
+  <nav class="timeline" id="timeline" aria-label="Memory timeline"></nav>
+
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-text">Drop as many memory photos as you want ♡</div>
+  </div>
+
+  <div class="hud">
+    <div class="caption-wrap">
+      <input class="caption-input" id="captionInput" type="text" value="Memory 1 — Golden Hour ♡" aria-label="Memory caption" placeholder="Write a memory caption...">
+    </div>
+    <div class="controls">
+      <button class="pill-btn ghost" id="btnPrev" type="button" title="Previous memory">↑</button>
+      <span class="nav-count" id="navCount">1 / 5</span>
+      <button class="pill-btn ghost" id="btnNext" type="button" title="Next memory">↓</button>
+      <button class="pill-btn" id="btnAdd" type="button">+ Add Photos ♡</button>
+      <a class="pill-btn" id="btnPlanDate" href="./plan-date.html">First Meet ♡</a>
+      <a class="pill-btn ghost" href="./lilies.html">Bouquet</a>
+      <a class="pill-btn ghost" href="./envelope.html">Envelope</a>
+    </div>
+  </div>
+  <div class="date-curtain" id="dateCurtain">
+    <div class="date-curtain-text">Let's plan our first meet… ♡</div>
+  </div>
+  <input id="fileInput" type="file" accept="image/*" multiple>
+
+<script>
+'use strict';
+
+const TAU = Math.PI * 2;
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+if (!gl) throw new Error('WebGL unavailable');
+
+let _s = 20261220;
+function rand() { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; }
+const rnd = (a, b) => a + rand() * (b - a);
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const mix = (a, b, t) => a + (b - a) * t;
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+const LIGHT1 = norm([-0.34, 0.56, 0.76]);
+const LIGHT2 = norm([0.52, 0.24, 0.82]);
+const VIEW = [0, 0, 1];
+
+// Reusable static VBOs: FRAME (ornate 3D frame + corner flowers), HAIR (lily fringes),
+// AMBIENT (deep 3D starlight & floating rose petals that parallax smoothly as you scroll!)
+const FRAME = [], HAIR = [], AMBIENT = [];
+
+function put(arr, p, c, v, seed, flag) {
+  arr.push(p[0], p[1], p[2], clamp(c[0], 0, 1), clamp(c[1], 0, 1), clamp(c[2], 0, 1), v[0], v[1], v[2], seed, flag);
+}
+
+function frameBasis(center, axis) {
+  const Z = norm(axis);
+  let X = cross([0, 1, 0], Z);
+  if (Math.hypot(X[0], X[1], X[2]) < 1e-3) X = [1, 0, 0];
+  X = norm(X);
+  const Y = cross(Z, X);
+  return {
+    pt: p => [
+      center[0] + X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2],
+      center[1] + X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2],
+      center[2] + X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2],
+    ],
+    dir: p => [
+      X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2],
+      X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2],
+      X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2],
+    ],
+  };
+}
+
+function shade(n, baseCol, specAmt = 0.14, specPow = 20, amb = 0.36, grain = 0.10) {
+  if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+  const d1 = Math.max(0, dot3(n, LIGHT1));
+  const d2 = Math.max(0, dot3(n, LIGHT2));
+  const rim = Math.pow(1 - Math.max(0, n[2]), 2.2) * 0.16;
+  let sh = (amb + 0.64 * d1 + 0.22 * d2 + rim) * (1 - grain * 0.5 + grain * rand());
+  if (rand() < 0.025) sh *= 1.32;
+  let sp = 0;
+  if (specAmt > 0) {
+    const h = norm([LIGHT1[0] + VIEW[0], LIGHT1[1] + VIEW[1], LIGHT1[2] + VIEW[2]]);
+    sp = Math.pow(Math.max(0, dot3(n, h)), specPow) * specAmt;
+  }
+  return [baseCol[0] * sh + sp, baseCol[1] * sh + sp * 0.90, baseCol[2] * sh + sp * 0.82];
+}
+
+function goldShade(n, tint = 0) {
+  if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+  const d1 = Math.max(0, dot3(n, LIGHT1));
+  const d2 = Math.max(0, dot3(n, LIGHT2));
+  const h = norm([LIGHT1[0] + VIEW[0], LIGHT1[1] + VIEW[1], LIGHT1[2] + VIEW[2]]);
+  const spec = Math.pow(Math.max(0, dot3(n, h)), 28) * 0.65;
+  const dark = mix3([0.46, 0.30, 0.14], [0.54, 0.26, 0.22], tint);
+  const mid  = mix3([0.84, 0.65, 0.36], [0.90, 0.64, 0.54], tint);
+  const hi   = [1.0, 0.92, 0.68];
+  let col = mix3(dark, mid, 0.28 + 0.72 * d1 + 0.22 * d2);
+  col = mix3(col, hi, clamp(spec, 0, 0.88));
+  const g = rnd(0.92, 1.08);
+  return [col[0] * g + spec * 0.35, col[1] * g + spec * 0.28, col[2] * g + spec * 0.16];
+}
+
+// ============================================================================
+// 1. REUSABLE ORNATE 3D ROSE-GOLD FRAME + CORNER FLORAL CORSAGES
+// ============================================================================
+const OUT_X = 1.18, OUT_Y = 1.42;
+const MAT_X = 0.98, MAT_Y = 1.22;
+const WIN_X = 0.80, WIN_Y0 = -0.98, WIN_Y1 = 1.04;
+
+function addOrnateFrame() {
+  const bars = [
+    { horz: true,  sign:  1, len: OUT_X, pos: OUT_Y },
+    { horz: true,  sign: -1, len: OUT_X, pos: OUT_Y },
+    { horz: false, sign:  1, len: OUT_Y, pos: OUT_X },
+    { horz: false, sign: -1, len: OUT_Y, pos: OUT_X },
+  ];
+  const barW = 0.20;
+  for (const b of bars) {
+    for (let i = 0; i < 24000; i++) {
+      const s = rnd(-1, 1), t = rand();
+      const miter = b.len - (1 - t) * barW;
+      const along = s * miter, across = b.sign * (b.pos - (1 - t) * barW);
+      const x = b.horz ? along : across, y = b.horz ? across : along;
+      const innerBead = 0.052 * Math.sin(clamp(t / 0.20, 0, 1) * Math.PI);
+      const mainRidge = 0.110 * Math.sin(clamp((t - 0.18) / 0.62, 0, 1) * Math.PI);
+      const outerStep = 0.042 * Math.sin(clamp((t - 0.78) / 0.22, 0, 1) * Math.PI);
+      const carving = 0.013 * Math.sin(along * 26.0) * Math.sin(clamp((t - 0.25) / 0.5, 0, 1) * Math.PI);
+      const z = 0.08 + innerBead + mainRidge + outerStep + carving;
+      const nx = b.horz ? 0.12 * Math.cos(along * 26.0) : -b.sign * 0.28 * Math.cos(t * Math.PI * 2);
+      const ny = b.horz ? -b.sign * 0.28 * Math.cos(t * Math.PI * 2) : 0.12 * Math.cos(along * 26.0);
+      put(FRAME, [x, y, z], goldShade(norm([nx, ny, 0.92]), 0.35 + 0.35 * smooth(0.25, 0.75, t)), [0, 0, 0], rand(), 0.72);
+    }
+  }
+
+  // Dense smooth ivory-blush beveled mat board + thin gold inner fillet
+  for (let i = 0; i < 68000; i++) {
+    const x = rnd(-MAT_X, MAT_X), y = rnd(-MAT_Y, MAT_Y);
+    if (Math.abs(x) < WIN_X && y > WIN_Y0 && y < WIN_Y1) continue;
+    const dx = Math.max(0, Math.abs(x) - WIN_X);
+    const dy = y > WIN_Y1 ? (y - WIN_Y1) : y < WIN_Y0 ? (WIN_Y0 - y) : 0;
+    const dWin = Math.hypot(dx, dy);
+    const isGold = dWin < 0.025;
+    const z = isGold ? (0.045 + 0.022 * (1 - dWin / 0.025)) : (0.042 + 0.014 * smooth(0.02, 0.18, dWin));
+    const col = isGold
+      ? goldShade([x * 0.25, y * 0.25, 0.94], 0.2)
+      : shade([x * 0.04, y * 0.04, 0.99], mix3([0.93, 0.85, 0.83], [0.99, 0.95, 0.94], 0.45 + 0.35 * (y / MAT_Y)), 0.08, 14, 0.46, 0.05);
+    put(FRAME, [x, y, z], col, [0, 0, 0], rand(), 0.75);
+  }
+
+  // Engraved gold heart plaque at bottom center
+  const pW = 0.40, pH = 0.068, pY = -1.105;
+  for (let i = 0; i < 5000; i++) {
+    const lx = rnd(-pW, pW), ly = rnd(-pH, pH);
+    const z = 0.088 + (Math.abs(lx) > pW * 0.92 || Math.abs(ly) > pH * 0.84 ? 0.012 : 0.006);
+    let col = goldShade(norm([lx * 0.4, ly * 1.4, 0.94]), 0.18);
+    const hx = lx / 0.036, hy = ly / 0.036;
+    const a = hx * hx + hy * hy - 1;
+    if (a * a * a - hx * hx * hy * hy * hy < 0) col = [0.36, 0.16, 0.10];
+    put(FRAME, [lx, pY + ly, z], col, [0, 0, 0], rand(), 0.78);
+  }
+}
+
+function addMiniLily(center, axis, L, baseAz) {
+  const fr = frameBasis(center, axis);
+  for (let k = 0; k < 2; k++) {
+    for (let p = 0; p < 3; p++) {
+      const az = baseAz + p * TAU / 3 + (k ? TAU / 6 : 0);
+      const ca = Math.cos(az), sa = Math.sin(az);
+      const pL = L * (k ? 1.0 : 0.92), pW = L * (k ? 0.25 : 0.20);
+      const spots = [];
+      for (let s = 0; s < 28; s++) spots.push([rnd(0.10, 0.74), rnd(-0.7, 0.7), rnd(0.01, 0.02) * pL]);
+      for (let i = 0; i < 1650; i++) {
+        const u = Math.pow(rand(), 0.80), v = rnd(-1, 1), av = Math.abs(v);
+        const w = pW * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.72);
+        const r = pL * (0.06 + 0.94 * u);
+        const recurve = -pL * 0.28 * Math.pow(u, 2.2) + w * (0.14 * Math.sin(u * 14 + v * 1.5) * v * v - 0.14 * v * v);
+        const W = fr.pt([ca * r - sa * v * w, sa * r + ca * v * w, 0.18 * pL * u + recurve]);
+        const N = fr.dir(norm([ca * 0.3, sa * 0.3, 0.92]));
+        let c = mix3([0.82, 0.04, 0.24], [0.96, 0.20, 0.46], smooth(0.25, 0.82, av));
+        c = mix3(c, [1.0, 0.92, 0.95], Math.max(smooth(0.80, 1.0, av), smooth(0.88, 1.0, u) * 0.65));
+        c = mix3(c, [0.88, 0.90, 0.18], (1 - smooth(0.10, 0.45, u)) * (1 - smooth(0.06, 0.26, av)));
+        for (let s = 0; s < spots.length; s++) {
+          const sp = spots[s], du = (u - sp[0]) * pL, dv = (v - sp[1]) * w;
+          if (du * du * 0.6 + dv * dv < sp[2] * sp[2]) { c = mix3(c, [0.34, 0.01, 0.09], 0.9); break; }
+        }
+        put(FRAME, W, shade(N, c, 0.10, 16, 0.38, 0.12), [0, 0, 0], rand(), 0.08);
+      }
+      for (let i = 0; i < 110; i++) {
+        const u = 0.08 + 0.92 * rand(), v = rand() < 0.5 ? -1 : 1;
+        const w = pW * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.72);
+        const r = pL * (0.06 + 0.94 * u);
+        const W = fr.pt([ca * r - sa * v * w, sa * r + ca * v * w, 0.18 * pL * u - pL * 0.28 * Math.pow(u, 2.2)]);
+        const d = fr.dir(norm([ca * 0.5 - sa * v, sa * 0.5 + ca * v, 0.4])).map(q => q * pL * rnd(0.05, 0.12));
+        const seed = rand();
+        put(HAIR, W, [0.98, 0.84, 0.90], d, seed, 0);
+        put(HAIR, W, [1.0, 0.98, 0.99], d, seed, 1);
+      }
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = baseAz + i * TAU / 6, ca = Math.cos(a), sa = Math.sin(a);
+    for (let k = 0; k < 100; k++) {
+      const t = rand(), r = L * 0.24 * t * t, z = L * 0.55 * t;
+      put(FRAME, fr.pt([ca * r + rnd(-0.008, 0.008), sa * r + rnd(-0.008, 0.008), z]), t > 0.86 ? [0.96, 0.46, 0.05] : [0.82, 0.88, 0.26], [0, 0, 0], rand(), 0.05);
+    }
+  }
+}
+
+function addMiniRose(center, axis, R, pal) {
+  const fr = frameBasis(center, axis);
+  const petals = 22, golden = 2.39996323;
+  for (let p = 0; p < petals; p++) {
+    const t = p / (petals - 1), az = p * golden;
+    const rIn = R * (0.04 + 0.62 * Math.pow(t, 0.85)), hL = R * (0.34 + 0.34 * Math.pow(t, 0.65));
+    const flare = mix(0.14, 0.96, Math.pow(t, 1.12));
+    for (let i = 0; i < 240; i++) {
+      const u = Math.pow(rand(), 0.64), v = rnd(-1, 1);
+      const ang = az + v * mix(1.38, 0.88, t) * (0.55 + 0.45 * Math.sin(Math.PI * u));
+      const lip = smooth(0.68, 1.0, u);
+      const rad = rIn + hL * Math.sin(flare) * u + R * 0.14 * lip * (0.4 + 0.6 * t);
+      const zz = -R * (0.22 + 0.12 * t) + hL * Math.cos(flare * 0.72) * u - R * 0.12 * lip * lip + R * 0.16 * (1 - t * t);
+      const W = fr.pt([Math.cos(ang) * rad, Math.sin(ang) * rad, zz]);
+      const N = fr.dir(norm([Math.cos(ang) * (0.35 + 0.6 * lip), Math.sin(ang) * (0.35 + 0.6 * lip), 0.75]));
+      let col = mix3(pal.inner, pal.mid, smooth(0.08, 0.85, u) * 0.7 + t * 0.3);
+      col = mix3(col, pal.lip, smooth(0.76, 1.0, u) * (0.55 + 0.45 * t));
+      const ao = pal.ao + (1 - pal.ao) * Math.pow(u, 0.75) * (0.65 + 0.35 * t);
+      put(FRAME, W, shade(N, col.map(x => x * ao), 0.14, 18, pal.amb, 0.10), [0, 0, 0], rand(), 0.08);
+    }
+  }
+}
+
+function addCornerLeaf(origin, axis, L) {
+  const fr = frameBasis(origin, axis);
+  for (let i = 0; i < 1400; i++) {
+    const u = Math.pow(rand(), 0.78), v = rnd(-1, 1);
+    const w = L * 0.22 * Math.sin(Math.PI * Math.pow(u, 0.72));
+    const W = fr.pt([v * w, L * u, 0.08 * L * Math.sin(Math.PI * u) - 0.06 * w * v * v]);
+    put(FRAME, W, shade([0, 0.2, 0.98], mix3([0.10, 0.28, 0.09], [0.34, 0.54, 0.22], 0.25 + 0.55 * u), 0.08, 14, 0.38, 0.12), [0, 0, 0], rand(), 0.06);
+  }
+}
+
+function buildStaticAssets() {
+  addOrnateFrame();
+  const redRose   = { inner: [0.18, 0.006, 0.02], mid: [0.64, 0.03, 0.08], lip: [0.94, 0.14, 0.22], ao: 0.26, amb: 0.28 };
+  const creamRose = { inner: [0.84, 0.66, 0.50],  mid: [0.98, 0.91, 0.82], lip: [1.0, 0.98, 0.95],  ao: 0.52, amb: 0.42 };
+
+  addCornerLeaf([-1.22, 1.10, 0.14], [-0.65, -0.72, 0.24], 0.54);
+  addCornerLeaf([-0.78, 1.42, 0.14], [0.82, 0.46, 0.32], 0.52);
+  addMiniLily([-1.06, 1.28, 0.26], [-0.26, 0.22, 0.94], 0.42, 0.42);
+  addMiniRose([-0.70, 1.36, 0.24], [-0.08, 0.24, 0.96], 0.18, creamRose);
+  addMiniRose([-1.16, 0.92, 0.24], [-0.30, -0.08, 0.95], 0.16, redRose);
+
+  addCornerLeaf([1.20, -1.00, 0.14], [0.64, 0.72, 0.26], 0.54);
+  addCornerLeaf([0.78, -1.40, 0.14], [-0.82, -0.44, 0.34], 0.52);
+  addMiniLily([1.06, -1.24, 0.26], [0.24, -0.22, 0.94], 0.44, 1.05);
+  addMiniRose([0.70, -1.34, 0.24], [0.08, -0.24, 0.96], 0.18, redRose);
+  addMiniRose([1.16, -0.88, 0.24], [0.28, 0.08, 0.95], 0.16, creamRose);
+
+  // Ambient 3D floating rose petals & warm starlight dust that parallax deeply when scrolling!
+  for (let i = 0; i < 1600; i++) {
+    const x = rnd(-3.4, 3.4), y = rnd(-3.2, 3.2), z = rnd(-3.5, 1.4);
+    const isPetal = rand() < 0.35;
+    const col = isPetal
+      ? mix3([0.96, 0.46, 0.64], [1.0, 0.84, 0.90], rand())
+      : mix3([1.0, 0.86, 0.72], [1.0, 0.96, 0.98], rand()).map(v => v * rnd(0.45, 0.95));
+    put(AMBIENT, [x, y, z], col, [0, 0, 0], rand(), 0.0);
+  }
+}
+
+// ============================================================================
+// 2. FIVE BUILT-IN STARTER MEMORY PAINTINGS + UNLIMITED USER PHOTO SAMPLER
+// ============================================================================
+const PHOTO_PTS = 115000;
+
+function makeStarterMemoryCanvas(themeIdx) {
+  if (typeof document === 'undefined' || !document.createElement) return null;
+  const W = 440, H = 550;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+
+  const palettes = [
+    ['#1d0f36', '#66204e', '#cf4e6e', '#f8a57d', '#ffe0b2'], // 0: Golden Hour Sunset
+    ['#0c122e', '#1e2c5c', '#4b4c8c', '#a86b9c', '#f5c2d1'], // 1: Starry Midnight
+    ['#2b0d1e', '#741e3c', '#c94c70', '#f49cb2', '#ffe6ee'], // 2: Sakura Twilight
+    ['#10202e', '#21485e', '#4f8699', '#e6a682', '#ffe2b8'], // 3: Ocean Horizon
+    ['#220d16', '#5e1a2c', '#a83648', '#e68c5c', '#ffe4a8'], // 4: Lantern Glow
+  ];
+  const pal = palettes[themeIdx % palettes.length];
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0.0, pal[0]);
+  g.addColorStop(0.30, pal[1]);
+  g.addColorStop(0.58, pal[2]);
+  g.addColorStop(0.80, pal[3]);
+  g.addColorStop(1.0, pal[4]);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // Glowing orb (sun/moon/lantern halo)
+  const ox = W * (0.35 + 0.15 * (themeIdx % 3)), oy = H * 0.48;
+  const halo = ctx.createRadialGradient(ox, oy, 10, ox, oy, 175);
+  halo.addColorStop(0, 'rgba(255, 250, 232, 0.96)');
+  halo.addColorStop(0.35, 'rgba(255, 214, 184, 0.55)');
+  halo.addColorStop(1, 'rgba(255, 160, 150, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars / sparkles
+  let s = 100 + themeIdx * 777;
+  const pr = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = 0; i < 75; i++) {
+    ctx.fillStyle = `rgba(255,245,238,${0.35 + pr() * 0.65})`;
+    ctx.beginPath(); ctx.arc(pr() * W, pr() * H * 0.52, 0.8 + pr() * 2.1, 0, TAU); ctx.fill();
+  }
+
+  // Heart constellation or glowing lanterns
+  ctx.strokeStyle = 'rgba(255, 236, 230, 0.72)';
+  ctx.lineWidth = 3;
+  const hx = W * 0.5, hy = H * 0.28, hs = 30;
+  ctx.beginPath();
+  ctx.moveTo(hx, hy + hs * 0.76);
+  ctx.bezierCurveTo(hx - hs * 1.48, hy - hs * 0.14, hx - hs * 0.86, hy - hs * 1.24, hx, hy - hs * 0.36);
+  ctx.bezierCurveTo(hx + hs * 0.86, hy - hs * 1.24, hx + hs * 1.48, hy - hs * 0.14, hx, hy + hs * 0.76);
+  ctx.stroke();
+
+  // Soft silhouetted hills + couple silhouette
+  ctx.fillStyle = '#1b0816';
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  ctx.lineTo(0, H * 0.76);
+  ctx.quadraticCurveTo(W * 0.28, H * 0.70, W * 0.52, H * 0.75);
+  ctx.quadraticCurveTo(W * 0.78, H * 0.79, W, H * 0.72);
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fill();
+
+  // Couple silhouette
+  ctx.fillStyle = '#12040f';
+  ctx.beginPath(); ctx.arc(W * 0.455, H * 0.64, 16, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(W * 0.535, H * 0.66, 15, 0, TAU); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(W * 0.415, H * 0.82); ctx.quadraticCurveTo(W * 0.43, H * 0.67, W * 0.46, H * 0.67);
+  ctx.quadraticCurveTo(W * 0.50, H * 0.69, W * 0.54, H * 0.69); ctx.quadraticCurveTo(W * 0.575, H * 0.70, W * 0.585, H * 0.82);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 228, 236, 0.78)';
+  ctx.font = 'italic 600 22px "Cormorant Garamond", Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`Memory #${themeIdx + 1} — Drop Your Photo ♡`, W * 0.5, H * 0.91);
+  return c;
+}
+
+function buildPhotoBuffer(imgOrCanvas, seedInit = 123456) {
+  const S = 440;
+  const W = S, H = Math.round(S * ((WIN_Y1 - WIN_Y0) / (WIN_X * 2)));
+  let data = null;
+  if (imgOrCanvas && typeof document !== 'undefined' && document.createElement) {
+    const tmp = document.createElement('canvas');
+    tmp.width = W; tmp.height = H;
+    const ctx = tmp.getContext('2d');
+    if (ctx) {
+      const iw = imgOrCanvas.naturalWidth || imgOrCanvas.width;
+      const ih = imgOrCanvas.naturalHeight || imgOrCanvas.height;
+      const sc = Math.max(W / iw, H / ih);
+      const dw = iw * sc, dh = ih * sc;
+      ctx.drawImage(imgOrCanvas, (W - dw) * 0.5, (H - dh) * 0.5, dw, dh);
+      data = ctx.getImageData(0, 0, W, H).data;
+    }
+  }
+
+  const arr = new Float32Array(PHOTO_PTS * 11);
+  let seed = seedInit >>> 0;
+  const pr = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+  const cols = Math.round(Math.sqrt(PHOTO_PTS * (W / H)));
+  const rows = Math.ceil(PHOTO_PTS / cols);
+  let ptr = 0;
+
+  for (let row = 0; row < rows && ptr < PHOTO_PTS * 11; row++) {
+    for (let col = 0; col < cols && ptr < PHOTO_PTS * 11; col++) {
+      const u = clamp((col + pr()) / cols, 0, 1);
+      const v = clamp((row + pr()) / rows, 0, 1);
+      const x = mix(-WIN_X, WIN_X, u);
+      const y = mix(WIN_Y0, WIN_Y1, v);
+
+      let r = 0.72, g = 0.34, b = 0.46;
+      if (data) {
+        const px = Math.min(W - 1, Math.floor(u * W));
+        const py = Math.min(H - 1, Math.floor((1 - v) * H));
+        const idx = (py * W + px) * 4;
+        r = data[idx] / 255; g = data[idx + 1] / 255; b = data[idx + 2] / 255;
+      } else {
+        r = mix(0.95, 0.22, v); g = mix(0.55, 0.10, v); b = mix(0.45, 0.34, v);
+      }
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const sh = 0.94 + 0.12 * pr();
+
+      arr[ptr++] = x;
+      arr[ptr++] = y;
+      arr[ptr++] = 0.02 + 0.042 * lum;
+      arr[ptr++] = clamp(r * sh, 0, 1);
+      arr[ptr++] = clamp(g * sh, 0, 1);
+      arr[ptr++] = clamp(b * sh, 0, 1);
+      arr[ptr++] = 0; arr[ptr++] = 0; arr[ptr++] = 0;
+      arr[ptr++] = pr();
+      arr[ptr++] = 0.82;
+    }
+  }
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+  return { b, n: PHOTO_PTS };
+}
+
+// ============================================================================
+// WEBGL 1 SHADERS (Zero shared uniforms -> 100% precision-safe!)
+// ============================================================================
+const VS = `
+precision highp float;
+attribute vec3 aPos, aCol, aVec;
+attribute vec2 aSF;
+uniform mat3 uR;
+uniform vec3 uObjPos;
+uniform float uObjRotY, uObjScale, uObjAlpha;
+uniform float uT, uF, uAsp, uPs, uBias, uHair, uMode, uScroll;
+varying vec4 vC;
+
+vec3 flow(vec3 p, float t){
+  return vec3(
+    sin(p.y * 1.5 + t * 0.50) + 0.55 * sin(p.z * 2.5 + p.x * 1.2 + t * 0.34),
+    sin(p.x * 1.7 + t * 0.44 + 1.6) + 0.55 * sin(p.z * 2.2 - t * 0.38 + p.y * 0.8),
+    sin(p.x * 2.0 + p.y * 1.0 + t * 0.40) + 0.55 * sin(p.y * 2.0 - t * 0.46)
+  );
+}
+
+void main(){
+  float s = aSF.x;
+  float flag = aSF.y;
+  vec3 p = aPos;
+
+  if (uMode > 2.5) {
+    // Ambient deep 3D parallax starlight & rose petals wrapping infinitely with scroll!
+    float wrapY = mod(p.y + uScroll * (0.95 + 0.35 * (p.z + 3.5) / 5.0) + 3.2, 6.4) - 3.2;
+    p.y = wrapY;
+    p += 0.04 * flow(p * 0.8, uT * 0.8);
+    vec3 q = uR * p;
+    float w = 7.4 - q.z;
+    gl_Position = vec4(q.x * uF / uAsp, q.y * uF, (-q.z * 0.09) * w, w);
+    gl_PointSize = max(1.4, uPs * 0.85 * 7.4 / w);
+    vC = vec4(aCol, uObjAlpha);
+    return;
+  }
+
+  float mob = (uMode < 0.5) ? (1.0 - 0.72 * flag) : 1.0;
+  p += (0.015 * mob) * flow(p + uObjPos, uT);
+  p += (0.0035 * mob) * flow(p * 3.4 + 4.0, uT * 1.7);
+  p += (0.0014 * mob) * vec3(sin(uT * 2.2 + s * 88.0), cos(uT * 2.7 + s * 68.0), sin(uT * 1.6 + s * 48.0));
+
+  float tip = (uMode > 1.5 && uMode < 2.5) ? flag : 0.0;
+  if (tip > 0.5) {
+    vec3 hv = aVec * uHair * (0.78 + 0.38 * sin(uT * 1.4 + s * 40.0));
+    p += hv;
+  }
+
+  // Per-frame 3D scroll-parallax transform (scale -> local Y tilt -> world offset)
+  p *= uObjScale;
+  float cy = cos(uObjRotY), sy = sin(uObjRotY);
+  p = vec3(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy);
+  p += uObjPos;
+
+  vec3 q = uR * p;
+  float w = 7.4 - q.z;
+  gl_Position = vec4(q.x * uF / uAsp, (q.y + 0.08) * uF, (-q.z * 0.09 - uBias) * w, w);
+  gl_PointSize = (uObjAlpha < 0.02) ? 0.0 : (uPs * 7.4 / w);
+  vC = vec4(aCol * (0.18 + 0.82 * uObjAlpha), uObjAlpha * (1.0 - 0.42 * tip));
+}`;
+
+const FS = `
+precision mediump float;
+uniform float uRound;
+varying vec4 vC;
+void main(){
+  if (uRound > 0.5) {
+    vec2 d = gl_PointCoord - 0.5;
+    if (dot(d, d) > 0.27) discard;
+  }
+  gl_FragColor = vC;
+}`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+
+const prog = gl.createProgram();
+gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+const loc = {};
+for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
+const U = {};
+for (const n of ['uR', 'uObjPos', 'uObjRotY', 'uObjScale', 'uObjAlpha', 'uT', 'uF', 'uAsp', 'uPs', 'uBias', 'uHair', 'uMode', 'uRound', 'uScroll']) {
+  U[n] = gl.getUniformLocation(prog, n);
+}
+
+function makeBuf(arr) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+  return { b, n: arr.length / 11 };
+}
+
+function bind(o) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, o.b);
+  const S = 44;
+  if (loc.aPos >= 0) { gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, S, 0); }
+  if (loc.aCol >= 0) { gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, S, 12); }
+  if (loc.aVec >= 0) { gl.enableVertexAttribArray(loc.aVec); gl.vertexAttribPointer(loc.aVec, 3, gl.FLOAT, false, S, 24); }
+  if (loc.aSF >= 0)  { gl.enableVertexAttribArray(loc.aSF);  gl.vertexAttribPointer(loc.aSF,  2, gl.FLOAT, false, S, 36); }
+}
+
+buildStaticAssets();
+const B = { frame: makeBuf(FRAME), hair: makeBuf(HAIR), ambient: makeBuf(AMBIENT) };
+
+// ============================================================================
+// MULTI-MEMORY GALLERY STATE + SCROLL PARALLAX CONTROLS
+// ============================================================================
+const starterCaptions = [
+  'Memory 1 — Golden Hour Together ♡',
+  'Memory 2 — Under the Starlight ♡',
+  'Memory 3 — Sakura Evening ♡',
+  'Memory 4 — By the Horizon ♡',
+  'Memory 5 — Warm Lantern Glow ♡',
+];
+
+const memories = starterCaptions.map((caption, i) => ({
+  caption,
+  photoBuf: buildPhotoBuffer(makeStarterMemoryCanvas(i), 10000 + i * 99991),
+  isDefault: true,
+}));
+
+let scrollTarget = 0, scrollCur = 0;
+let activeIdx = 0;
+
+const timelineEl = document.getElementById('timeline');
+const captionInput = document.getElementById('captionInput');
+const navCount = document.getElementById('navCount');
+const scrollHint = document.getElementById('scrollHint');
+const fileInput = document.getElementById('fileInput');
+const dropOverlay = document.getElementById('dropOverlay');
+
+function rebuildTimeline() {
+  timelineEl.innerHTML = '';
+  memories.forEach((_, i) => {
+    const d = document.createElement('button');
+    d.type = 'button';
+    d.className = 'dot' + (i === activeIdx ? ' active' : '');
+    d.title = `Memory ${i + 1}`;
+    d.addEventListener('click', () => { scrollTarget = i; });
+    timelineEl.appendChild(d);
+  });
+}
+
+function syncHUD(idx) {
+  activeIdx = clamp(idx, 0, memories.length - 1);
+  navCount.textContent = `${activeIdx + 1} / ${memories.length}`;
+  if (document.activeElement !== captionInput) {
+    captionInput.value = memories[activeIdx].caption;
+  }
+  const dots = timelineEl.children;
+  for (let i = 0; i < dots.length; i++) {
+    dots[i].classList.toggle('active', i === activeIdx);
+  }
+}
+
+rebuildTimeline();
+syncHUD(0);
+
+// Smooth wheel + touch swipe + keyboard scroll parallax!
+addEventListener('wheel', e => {
+  e.preventDefault();
+  scrollTarget = clamp(scrollTarget + e.deltaY * 0.00145, 0, Math.max(0, memories.length - 1));
+  if (scrollTarget > 0.25) scrollHint.classList.add('fade');
+}, { passive: false });
+
+let touchY = null;
+cv.addEventListener('pointerdown', e => { touchY = e.clientY; });
+addEventListener('pointermove', e => {
+  mouse.tx = e.clientX / W * 2 - 1;
+  mouse.ty = e.clientY / H * 2 - 1;
+  if (touchY !== null) {
+    const dy = touchY - e.clientY;
+    touchY = e.clientY;
+    scrollTarget = clamp(scrollTarget + dy * 0.0042, 0, Math.max(0, memories.length - 1));
+    if (scrollTarget > 0.25) scrollHint.classList.add('fade');
+  }
+});
+addEventListener('pointerup', () => { touchY = null; });
+addEventListener('pointercancel', () => { touchY = null; });
+
+document.getElementById('btnPrev').addEventListener('click', () => {
+  scrollTarget = Math.max(0, Math.round(scrollTarget) - 1);
+});
+document.getElementById('btnNext').addEventListener('click', () => {
+  scrollTarget = Math.min(memories.length - 1, Math.round(scrollTarget) + 1);
+  scrollHint.classList.add('fade');
+});
+captionInput.addEventListener('input', () => {
+  memories[activeIdx].caption = captionInput.value;
+});
+
+addEventListener('keydown', e => {
+  if (document.activeElement === captionInput) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
+    e.preventDefault();
+    scrollTarget = Math.min(memories.length - 1, Math.round(scrollTarget) + 1);
+    scrollHint.classList.add('fade');
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+    e.preventDefault();
+    scrollTarget = Math.max(0, Math.round(scrollTarget) - 1);
+  }
+});
+
+// Add unlimited custom photos (click button or drag & drop!)
+function handleFiles(fileList) {
+  const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+  if (!files.length) return;
+  const hadOnlyDefaults = memories.every(m => m.isDefault);
+  let loaded = 0;
+  const startIdx = hadOnlyDefaults ? 0 : memories.length;
+
+  files.forEach((file, idx) => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        if (hadOnlyDefaults && loaded === 0) {
+          memories.forEach(m => gl.deleteBuffer(m.photoBuf.b));
+          memories.length = 0;
+        }
+        const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+        memories.push({
+          caption: cleanName || `Our Memory #${memories.length + 1} ♡`,
+          photoBuf: buildPhotoBuffer(img, Date.now() + idx * 7919),
+          isDefault: false,
+        });
+        loaded++;
+        if (loaded === files.length) {
+          rebuildTimeline();
+          scrollTarget = Math.min(startIdx, memories.length - 1);
+          syncHUD(Math.round(scrollTarget));
+        }
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById('btnAdd').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => { handleFiles(e.target.files); fileInput.value = ''; });
+
+addEventListener('dragover', e => { e.preventDefault(); dropOverlay.classList.add('active'); });
+addEventListener('dragleave', e => { if (e.relatedTarget === null) dropOverlay.classList.remove('active'); });
+addEventListener('drop', e => {
+  e.preventDefault();
+  dropOverlay.classList.remove('active');
+  if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+});
+
+// ============================================================================
+// RENDER LOOP (Smooth 3D Scroll Parallax Gallery — Only Renders Visible Window!)
+// ============================================================================
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  gl.viewport(0, 0, cv.width, cv.height);
+}
+addEventListener('resize', resize);
+resize();
+
+const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+let t = 0, last = performance.now();
+
+function frameLoop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  t += dt;
+
+  // Silky scroll inertia + gentle magnetic snap when user slows down
+  scrollCur += (scrollTarget - scrollCur) * 0.085;
+  const nearest = clamp(Math.round(scrollCur), 0, memories.length - 1);
+  if (nearest !== activeIdx) syncHUD(nearest);
+
+  mouse.x += (mouse.tx - mouse.x) * 0.05;
+  mouse.y += (mouse.ty - mouse.y) * 0.05;
+
+  const ay = Math.sin(t * 0.22) * 0.06 + mouse.x * 0.16;
+  const ax = Math.sin(t * 0.16 + 1.0) * 0.028 + mouse.y * 0.09;
+  const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+  const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+
+  const asp = cv.width / cv.height;
+  gl.depthMask(true);
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+
+  gl.uniformMatrix3fv(U.uR, false, R);
+  gl.uniform1f(U.uT, t);
+  gl.uniform1f(U.uAsp, asp);
+  gl.uniform1f(U.uF, Math.min(7.4 / 2.25, 7.4 * asp / 1.98));
+  gl.uniform1f(U.uPs, Math.max(2.0, Math.min(cv.height, cv.width * 1.1) / 860 * 3.0));
+  gl.uniform1f(U.uHair, 1.0 + 0.35 * Math.sin(t * 0.55));
+  gl.uniform1f(U.uScroll, scrollCur);
+
+  // Pass 0: Deep ambient starlight & floating pink petals with scroll parallax
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.uniform1f(U.uMode, 3.0);
+  gl.uniform1f(U.uRound, 1.0);
+  gl.uniform1f(U.uObjAlpha, 0.72);
+  bind(B.ambient);
+  gl.drawArrays(gl.POINTS, 0, B.ambient.n);
+
+  // Draw only the visible 3D memory frames around scrollCur (super fast even with 50+ photos!)
+  const visible = [];
+  for (let i = 0; i < memories.length; i++) {
+    const d = i - scrollCur;
+    if (Math.abs(d) > 1.75) continue;
+    visible.push({ i, d, absD: Math.abs(d) });
+  }
+  // Sort back-to-front so overlapping translucent depth looks clean
+  visible.sort((a, b) => b.absD - a.absD);
+
+  for (const item of visible) {
+    const { i, d, absD } = item;
+    // Curated 3D parallax choreography:
+    // - Active frame (d = 0): centered at (0, 0, 0), full scale 1.0, facing viewer
+    // - Incoming next frame (d > 0): rises smoothly from below & deeper Z, alternating left/right!
+    // - Outgoing past frame (d < 0): floats gracefully upward & deeper Z, tilting slightly!
+    const side = (i % 2 === 0 ? 1 : -1);
+    const posX = side * Math.sin(clamp(absD, 0, 1.4) * Math.PI * 0.62) * 1.15;
+    const posY = -d * 2.85;
+    const posZ = -Math.pow(absD, 1.35) * 2.35;
+    const rotY = -side * d * 0.42;
+    const scale = Math.max(0.42, 1.0 - 0.24 * absD);
+    const alpha = clamp(1.0 - smooth(0.55, 1.65, absD), 0, 1);
+
+    gl.uniform3f(U.uObjPos, posX, posY, posZ);
+    gl.uniform1f(U.uObjRotY, rotY);
+    gl.uniform1f(U.uObjScale, scale);
+    gl.uniform1f(U.uObjAlpha, alpha);
+
+    // Opaque point cloud pass (Frame + Memory Photo)
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.uniform1f(U.uMode, 0.0);
+    gl.uniform1f(U.uRound, 1.0);
+    gl.uniform1f(U.uBias, 0.0);
+    bind(B.frame);
+    gl.drawArrays(gl.POINTS, 0, B.frame.n);
+
+    bind(memories[i].photoBuf);
+    gl.drawArrays(gl.POINTS, 0, memories[i].photoBuf.n);
+
+    // Frosty hairline fringe pass for this frame's corner lilies
+    if (alpha > 0.25) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.uniform1f(U.uMode, 2.0);
+      gl.uniform1f(U.uRound, 0.0);
+      gl.uniform1f(U.uBias, 0.005);
+      bind(B.hair);
+      gl.drawArrays(gl.LINES, 0, B.hair.n);
+    }
+  }
+
+  requestAnimationFrame(frameLoop);
+}
+requestAnimationFrame(frameLoop);
+
+// Smooth fade transition into Plan a Date page
+const btnPlanDate = document.getElementById('btnPlanDate');
+const dateCurtain = document.getElementById('dateCurtain');
+if (btnPlanDate && dateCurtain) {
+  btnPlanDate.addEventListener('click', e => {
+    e.preventDefault();
+    dateCurtain.classList.add('show');
+    setTimeout(() => { window.location.href = './plan-date.html'; }, 820);
+  });
+}
+</script>
+</body>
+</html>

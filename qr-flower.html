@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Bloom QR ♡ — 3D Floral Vase to QR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500;1,600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    user-select: none;
+    font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
+    color: #fff3f5;
+  }
+  canvas#gl {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+  }
+  canvas#gl:active { cursor: grabbing; }
+
+  .top-hint {
+    position: fixed;
+    top: clamp(14px, 3vh, 26px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .mode-title {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: clamp(20px, 4.2vw, 27px);
+    color: #fde8ee;
+    text-shadow: 0 2px 16px rgba(175, 42, 76, 0.6);
+  }
+  .mode-sub {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: rgba(250, 206, 218, 0.72);
+  }
+
+  .angle-bar {
+    position: fixed;
+    right: clamp(14px, 3vw, 28px);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .angle-lbl {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: rgba(250, 204, 218, 0.75);
+    text-transform: uppercase;
+  }
+  .angle-track {
+    width: 4px;
+    height: 110px;
+    border-radius: 99px;
+    background: rgba(255, 224, 232, 0.16);
+    position: relative;
+    overflow: hidden;
+  }
+  .angle-fill {
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 0%;
+    border-radius: 99px;
+    background: linear-gradient(180deg, #f8a4bc, #c43658);
+    box-shadow: 0 0 10px rgba(224, 72, 112, 0.8);
+  }
+
+  .hud {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(14px, 3vh, 26px);
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: min(560px, 94vw);
+    pointer-events: none;
+  }
+  .url-row {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: min(440px, 90vw);
+    padding: 4px 6px 4px 12px;
+    border-radius: 999px;
+    background: rgba(24, 6, 14, 0.72);
+    border: 1px solid rgba(235, 175, 190, 0.25);
+    backdrop-filter: blur(8px);
+  }
+  .url-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #fde8ee;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    outline: none;
+    min-width: 0;
+  }
+  .controls {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(24, 6, 14, 0.66);
+    border: 1px solid rgba(235, 175, 190, 0.22);
+    backdrop-filter: blur(8px);
+  }
+  .pill-btn {
+    border: none;
+    background: rgba(154, 38, 66, 0.88);
+    color: #fff7f9;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    padding: 6.5px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+  .pill-btn:hover { background: rgba(186, 48, 82, 0.98); transform: translateY(-1px); }
+  .pill-btn.ghost { background: rgba(255, 236, 240, 0.10); color: #f9d8e1; }
+  .pill-btn.ghost:hover { background: rgba(255, 236, 240, 0.20); }
+</style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div class="top-hint">
+    <div class="mode-title" id="modeTitle">Bloom Bouquet ♡</div>
+    <div class="mode-sub" id="modeSub">Scroll down to look from above & reveal floral QR ∨</div>
+  </div>
+
+  <div class="angle-bar" aria-hidden="true">
+    <span class="angle-lbl">Side</span>
+    <div class="angle-track"><div class="angle-fill" id="angleFill"></div></div>
+    <span class="angle-lbl">Top</span>
+  </div>
+
+  <div class="hud">
+    <div class="url-row">
+      <input class="url-input" id="urlInput" type="text" aria-label="Target URL for Bloom QR" placeholder="https://your-site.com/envelope.html">
+      <button class="pill-btn" id="btnApplyUrl" type="button">Bloom QR</button>
+    </div>
+    <div class="controls">
+      <button class="pill-btn" id="btnToggleView" type="button">Top QR View ↻</button>
+      <a class="pill-btn ghost" href="./envelope.html">Envelope</a>
+      <a class="pill-btn ghost" href="./lilies.html">Bouquet ♡</a>
+      <a class="pill-btn ghost" href="./memories.html">Memories</a>
+    </div>
+  </div>
+
+<script>
+'use strict';
+
+// ============================================================================
+// SELF-CONTAINED ISO/IEC 18004 QR CODE ENCODER (Byte Mode, Versions 1-7, EC-M)
+// ============================================================================
+const QR = (() => {
+  const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+  let x = 1;
+  for (let i = 0; i < 255; i++) {
+    EXP[i] = x; LOG[x] = i;
+    x <<= 1; if (x & 0x100) x ^= 0x11d;
+  }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  const gfMul = (a, b) => (a && b) ? EXP[LOG[a] + LOG[b]] : 0;
+
+  function rsGenPoly(deg) {
+    let p = [1];
+    for (let i = 0; i < deg; i++) {
+      const next = new Array(p.length + 1).fill(0);
+      for (let j = 0; j < p.length; j++) {
+        next[j] ^= p[j];
+        next[j + 1] ^= gfMul(p[j], EXP[i]);
+      }
+      p = next;
+    }
+    return p;
+  }
+
+  function rsEncode(data, ecLen) {
+    const gen = rsGenPoly(ecLen);
+    const out = new Uint8Array(data.length + ecLen);
+    out.set(data);
+    for (let i = 0; i < data.length; i++) {
+      const coef = out[i];
+      if (coef !== 0) {
+        for (let j = 1; j < gen.length; j++) out[i + j] ^= gfMul(gen[j], coef);
+      }
+    }
+    return out.slice(data.length);
+  }
+
+  const VER = [
+    null,
+    [26,  10, 1, 16, 0, 0,  []],
+    [44,  16, 1, 28, 0, 0,  [6, 18]],
+    [70,  26, 1, 44, 0, 0,  [6, 22]],
+    [100, 18, 2, 32, 0, 0,  [6, 26]],
+    [134, 24, 2, 43, 0, 0,  [6, 30]],
+    [172, 16, 4, 27, 0, 0,  [6, 34]],
+    [196, 18, 4, 31, 0, 0,  [6, 22, 38]],
+  ];
+  const FORMAT_M = [0x5412, 0x5125, 0x5E7C, 0x5B4B, 0x45F9, 0x40CE, 0x4F97, 0x4AA0];
+
+  function encode(text) {
+    const bytes = new TextEncoder().encode(text);
+    let v = 1;
+    while (v < VER.length) {
+      const cap = VER[v][2] * VER[v][3] + VER[v][4] * VER[v][5];
+      if (bytes.length + 2 <= cap) break;
+      v++;
+    }
+    if (v >= VER.length) v = VER.length - 1;
+    const [, ecPerBlk, b1, d1, b2, d2, align] = VER[v];
+    const dataCap = b1 * d1 + b2 * d2;
+    const msg = bytes.slice(0, Math.max(0, dataCap - 2));
+
+    const bits = [];
+    const pushBits = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    pushBits(0b0100, 4);
+    pushBits(msg.length, 8);
+    for (const b of msg) pushBits(b, 8);
+    pushBits(0, Math.min(4, dataCap * 8 - bits.length));
+    while (bits.length % 8) bits.push(0);
+    const dataCW = new Uint8Array(dataCap);
+    for (let i = 0; i < bits.length / 8; i++) {
+      let byte = 0;
+      for (let k = 0; k < 8; k++) byte = (byte << 1) | bits[i * 8 + k];
+      dataCW[i] = byte;
+    }
+    const pads = [0xEC, 0x11];
+    for (let i = bits.length / 8, p = 0; i < dataCap; i++, p ^= 1) dataCW[i] = pads[p];
+
+    const dataBlocks = [], ecBlocks = [];
+    let offset = 0;
+    for (let i = 0; i < b1; i++) { const blk = dataCW.slice(offset, offset + d1); offset += d1; dataBlocks.push(blk); ecBlocks.push(rsEncode(blk, ecPerBlk)); }
+    for (let i = 0; i < b2; i++) { const blk = dataCW.slice(offset, offset + d2); offset += d2; dataBlocks.push(blk); ecBlocks.push(rsEncode(blk, ecPerBlk)); }
+    const finalBits = [];
+    const maxD = Math.max(d1, d2);
+    for (let i = 0; i < maxD; i++) for (const blk of dataBlocks) if (i < blk.length) for (let k = 7; k >= 0; k--) finalBits.push((blk[i] >>> k) & 1);
+    for (let i = 0; i < ecPerBlk; i++) for (const ec of ecBlocks) for (let k = 7; k >= 0; k--) finalBits.push((ec[i] >>> k) & 1);
+
+    const size = v * 4 + 17;
+    const mat = Array.from({ length: size }, () => new Int8Array(size));
+    const func = Array.from({ length: size }, () => new Uint8Array(size));
+    const setF = (r, c, val) => { if (r >= 0 && r < size && c >= 0 && c < size) { mat[r][c] = val ? 1 : 0; func[r][c] = 1; } };
+
+    const addFinder = (r0, c0) => {
+      for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
+        const inside = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+        const dark = inside && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+        setF(r0 + dr, c0 + dc, dark);
+      }
+    };
+    addFinder(0, 0); addFinder(0, size - 7); addFinder(size - 7, 0);
+
+    for (const ar of align) for (const ac of align) {
+      if (func[ar][ac]) continue;
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setF(ar + dr, ac + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+    }
+    for (let i = 8; i < size - 8; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+    for (let i = 0; i <= 8; i++) { setF(8, i, 0); setF(i, 8, 0); }
+    for (let i = 0; i < 8; i++) { setF(8, size - 1 - i, 0); setF(size - 1 - i, 8, 0); }
+    setF(size - 8, 8, 1);
+    if (v >= 7) {
+      const vInfo = 0x07C94;
+      for (let i = 0; i < 18; i++) { const bit = (vInfo >>> i) & 1; const a = Math.floor(i / 3), b = size - 11 + (i % 3); setF(a, b, bit); setF(b, a, bit); }
+    }
+
+    let bi = 0;
+    for (let col = size - 1; col >= 1; col -= 2) {
+      if (col === 6) col = 5;
+      const upward = ((col < 6 ? size - 2 - col : size - 1 - col) >> 1) % 2 === 0;
+      for (let step = 0; step < size; step++) {
+        const row = upward ? size - 1 - step : step;
+        for (let k = 0; k < 2; k++) {
+          const c = col - k;
+          if (!func[row][c]) mat[row][c] = bi < finalBits.length ? finalBits[bi++] : 0;
+        }
+      }
+    }
+
+    const maskFns = [
+      (r, c) => (r + c) % 2 === 0,
+      (r, c) => r % 2 === 0,
+      (r, c) => c % 3 === 0,
+      (r, c) => (r + c) % 3 === 0,
+      (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+      (r, c) => ((r * c) % 2 + (r * c) % 3) === 0,
+      (r, c) => (((r * c) % 2 + (r * c) % 3) % 2) === 0,
+      (r, c) => (((r + c) % 2 + (r * c) % 3) % 2) === 0,
+    ];
+    let bestScore = 1e9, bestMat = null;
+    for (let m = 0; m < 8; m++) {
+      const test = mat.map((row, r) => row.map((val, c) => func[r][c] ? val : (val ^ (maskFns[m](r, c) ? 1 : 0))));
+      const fmt = FORMAT_M[m];
+      for (let i = 0; i <= 5; i++) test[8][i] = (fmt >>> (14 - i)) & 1;
+      test[8][7] = (fmt >>> 8) & 1; test[8][8] = (fmt >>> 7) & 1; test[7][8] = (fmt >>> 6) & 1;
+      for (let i = 0; i < 6; i++) test[5 - i][8] = (fmt >>> (5 - i)) & 1;
+      for (let i = 0; i < 8; i++) test[8][size - 1 - i] = (fmt >>> i) & 1;
+      for (let i = 0; i < 7; i++) test[size - 1 - i][8] = (fmt >>> (14 - i)) & 1;
+
+      let score = 0, dark = 0;
+      for (let r = 0; r < size; r++) {
+        let run = 1;
+        for (let c = 0; c < size; c++) {
+          if (test[r][c]) dark++;
+          if (c > 0 && test[r][c] === test[r][c - 1]) { run++; if (run === 5) score += 3; else if (run > 5) score += 1; }
+          else run = 1;
+        }
+      }
+      score += Math.abs(Math.round((dark * 100) / (size * size) - 50)) * 2;
+      if (score < bestScore) { bestScore = score; bestMat = test; }
+    }
+    return { size, mat: bestMat };
+  }
+  return { encode };
+})();
+
+// ============================================================================
+// TRUE 3D "BLOOM QR" VASE OF FLOWERS (No Morph Cheat — Real 3D Blossoms ARE the QR!)
+// Side View (0 deg)   -> 3D Vase Overflowing with Hundreds of Blooming Flowers & Stems!
+// Top-Down (90 deg)   -> Every 3D Blossom Sits at its Exact QR (row, col) -> Scannable!
+// ============================================================================
+const TAU = Math.PI * 2;
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+if (!gl) throw new Error('WebGL unavailable');
+
+let _s = 20261222;
+function rand() { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; }
+const rnd = (a, b) => a + rand() * (b - a);
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const mix = (a, b, t) => a + (b - a) * t;
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+
+const LIGHT1 = norm([-0.34, 0.72, 0.60]);
+const LIGHT2 = norm([0.52, 0.50, 0.68]);
+
+// Vertex layout (11 floats = 44 bytes):
+// aPos (3), aCol (3), aVec (3), aSF (2: seed, kind)
+// kind: 0 = 3D Blossom Head (stays bright & crisp in both Side & Top-Down QR views!)
+//       1 = Curved Emerald Stem / Rim Leaf (lush in Side View, dims quietly in Top-Down QR View!)
+//       2 = Sculpted 3D Ceramic Rose-Gold Vase (lush in Side View, dims quietly in Top-Down QR View!)
+function put(arr, p, c, v, seed, kind) {
+  arr.push(p[0], p[1], p[2], clamp(c[0], 0, 1), clamp(c[1], 0, 1), clamp(c[2], 0, 1), v[0], v[1], v[2], seed, kind);
+}
+
+function buildBloomVase(urlText) {
+  const PTS = [];
+  const { size, mat } = QR.encode(urlText);
+  const qrSpan = 2.15;
+  const cell = qrSpan / size;
+  const bloomR = cell * 0.56; // plump 3D flower head filling its QR cell cleanly!
+
+  const isFinder = (r, c) =>
+    (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+
+  // 1. Place a REAL 3D BLOOMING FLOWER + CURVED EMERALD STEM at every dark QR module (r, c)!
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (mat[r][c] !== 1) continue;
+
+      const x = (c + 0.5) * cell - qrSpan * 0.5;
+      const z = (r + 0.5) * cell - qrSpan * 0.5;
+      const distNorm = Math.hypot(x, z) / (qrSpan * 0.72);
+
+      // Organic bouquet dome height Y: high in center, softly cascading lower at edges!
+      // From Top-Down view (looking along -Y), Y does NOT shift (x, z) at all -> exact QR!
+      const domeY = 0.24 + 0.68 * Math.pow(Math.max(0, 1.0 - distNorm * 0.78), 1.15) + rnd(-0.10, 0.12);
+
+      // Color palette per flower (high luminance so top-down view scans cleanly on #000 black!)
+      const finder = isFinder(r, c);
+      let petInner, petOuter, centerCol;
+      if (finder) {
+        // Luminous frosty lily-white blossoms for the 3 QR finder corners
+        petInner = [1.0, 0.80, 0.88];
+        petOuter = [1.0, 0.97, 0.99];
+        centerCol = [1.0, 0.90, 0.52];
+      } else {
+        const pick = (r * 7 + c * 13) % 5;
+        if (pick === 0 || pick === 3) {
+          // Vivid Stargazer blush-magenta blossom
+          petInner = [0.96, 0.44, 0.64];
+          petOuter = [1.0, 0.88, 0.93];
+          centerCol = [1.0, 0.92, 0.36];
+        } else if (pick === 1) {
+          // Soft sakura pearl-pink blossom
+          petInner = [0.98, 0.62, 0.76];
+          petOuter = [1.0, 0.94, 0.96];
+          centerCol = [1.0, 0.88, 0.42];
+        } else if (pick === 2) {
+          // Warm peach-cream rose blossom
+          petInner = [0.98, 0.74, 0.64];
+          petOuter = [1.0, 0.95, 0.90];
+          centerCol = [1.0, 0.82, 0.32];
+        } else {
+          // Soft lavender-blush blossom
+          petInner = [0.84, 0.66, 0.98];
+          petOuter = [0.97, 0.92, 1.0];
+          centerCol = [1.0, 0.92, 0.48];
+        }
+      }
+
+      // A. Sculpted 3D 5-petal mini blooming flower head (kind = 0)
+      const baseA = rnd(0, TAU);
+      const nPetals = finder ? 6 : 5;
+      for (let p = 0; p < nPetals; p++) {
+        const a = baseA + p * TAU / nPetals;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        for (let k = 0; k < 56; k++) {
+          const u = Math.pow(rand(), 0.72), v = rnd(-1, 1);
+          const w = bloomR * 0.56 * Math.sin(Math.PI * Math.pow(u, 0.58));
+          const rad = bloomR * (0.14 + 0.86 * u);
+          const px = x + ca * rad - sa * v * w;
+          const pz = z + sa * rad + ca * v * w;
+          const py = domeY + bloomR * (0.42 * Math.sin(Math.PI * u) - 0.16 * v * v * u);
+          const col = mix3(petInner, petOuter, smooth(0.10, 0.88, u)).map(q => q * rnd(0.92, 1.06));
+          put(PTS, [px, py, pz], col, [0, 0, 0], rand(), 0.0);
+        }
+      }
+      // Bright golden-yellow stamen center
+      for (let k = 0; k < 44; k++) {
+        const a = rnd(0, TAU), rr = bloomR * 0.28 * Math.sqrt(rand());
+        put(PTS, [x + Math.cos(a) * rr, domeY + bloomR * 0.36 * (1 - rr / (bloomR * 0.3)), z + Math.sin(a) * rr], centerCol, [0, 0, 0], rand(), 0.0);
+      }
+
+      // B. Graceful arching emerald green stem descending into the vase neck! (kind = 1)
+      const neckX = x * 0.16, neckY = -0.34, neckZ = z * 0.16;
+      const ctrlX = x * 0.62, ctrlY = mix(domeY, neckY, 0.45) - 0.08, ctrlZ = z * 0.62;
+      for (let k = 0; k < 48; k++) {
+        const t = rand(), m = 1 - t;
+        const sx = m * m * x + 2 * m * t * ctrlX + t * t * neckX + rnd(-0.008, 0.008);
+        const sy = m * m * (domeY - 0.02) + 2 * m * t * ctrlY + t * t * neckY;
+        const sz = m * m * z + 2 * m * t * ctrlZ + t * t * neckZ + rnd(-0.008, 0.008);
+        const gCol = mix3([0.16, 0.42, 0.12], [0.34, 0.62, 0.20], (1 - t) * 0.7 + rand() * 0.3);
+        put(PTS, [sx, sy, sz], gCol, [0, 0, 0], rand(), 1.0);
+      }
+    }
+  }
+
+  // 2. Lush Emerald Leaves flaring around the mouth of the vase (kind = 1)
+  for (let l = 0; l < 12; l++) {
+    const a = (l / 12) * TAU + rnd(-0.15, 0.15);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const len = rnd(0.55, 0.85), maxW = len * 0.20;
+    for (let i = 0; i < 650; i++) {
+      const u = Math.pow(rand(), 0.78), v = rnd(-1, 1);
+      const w = maxW * Math.sin(Math.PI * Math.pow(u, 0.7));
+      const r = 0.22 + len * u * 0.92;
+      const ly = -0.32 + 0.38 * Math.sin(u * 2.1) - 0.18 * u * u;
+      const lx = ca * r - sa * v * w;
+      const lz = sa * r + ca * v * w;
+      const col = mix3([0.09, 0.28, 0.08], [0.32, 0.56, 0.18], 0.2 + 0.65 * u * (0.7 + 0.3 * rand()));
+      put(PTS, [lx, ly, lz], col, [0, 0, 0], rand(), 1.0);
+    }
+  }
+
+  // 3. Sculpted 3D Pearlescent Ceramic & Rose-Gold Vase (y in [-1.48, -0.30], kind = 2)
+  for (let i = 0; i < 42000; i++) {
+    const t = rand(); // 0 = base (-1.48) -> 1 = flared mouth (-0.30)
+    const th = rnd(0, TAU);
+    const y = mix(-1.48, -0.30, t);
+    // Graceful amphora vase silhouette: narrow foot -> plump belly -> slim neck -> flared lip
+    const belly = 0.44 * Math.sin(Math.PI * Math.pow(t, 0.72));
+    const neck = -0.14 * Math.exp(-Math.pow((t - 0.82) / 0.14, 2));
+    const lip = 0.09 * smooth(0.86, 1.0, t);
+    const rad = 0.22 + belly + neck + lip;
+    const vx = Math.cos(th) * rad, vz = Math.sin(th) * rad;
+    const n = norm([Math.cos(th), mix(-0.48, 0.36, smooth(0.10, 0.82, t)), Math.sin(th)]);
+
+    const d1 = Math.max(0, dot3(n, LIGHT1));
+    const d2 = Math.max(0, dot3(n, LIGHT2));
+    const spec = Math.pow(Math.max(0, dot3(n, norm([-0.2, 0.4, 0.9]))), 28) * 0.55;
+
+    // Pearlescent blush-ivory porcelain with a luxury burgundy-rose-gold ribbon band at the neck!
+    const isBand = Math.abs(t - 0.80) < 0.045;
+    const isRim = t > 0.965;
+    let base = isRim
+      ? [0.90, 0.72, 0.42]
+      : isBand
+        ? [0.68, 0.10, 0.26]
+        : mix3([0.82, 0.68, 0.66], [0.99, 0.94, 0.92], 0.35 + 0.55 * t);
+    const sh = (0.30 + 0.66 * d1 + 0.22 * d2) * rnd(0.92, 1.08);
+    put(PTS, [vx, y, vz], [base[0] * sh + spec, base[1] * sh + spec * 0.92, base[2] * sh + spec * 0.94], [0, 0, 0], rand(), 2.0);
+  }
+
+  return { data: new Float32Array(PTS), count: PTS.length / 11, qrSize: size };
+}
+
+// ============================================================================
+// WEBGL 1 SHADERS (Zero shared uniforms -> 100% precision-safe!)
+// ============================================================================
+const VS = `
+precision highp float;
+attribute vec3 aPos, aCol, aVec;
+attribute vec2 aSF;
+uniform mat3 uR;
+uniform float uT, uF, uAsp, uPs, uTop;
+varying vec4 vC;
+
+vec3 flow(vec3 p, float t){
+  return vec3(
+    sin(p.y * 1.6 + t * 0.50) + 0.55 * sin(p.z * 2.4 + p.x * 1.2 + t * 0.34),
+    sin(p.x * 1.8 + t * 0.44 + 1.6) + 0.55 * sin(p.z * 2.2 - t * 0.38 + p.y * 0.8),
+    sin(p.x * 2.0 + p.y * 1.0 + t * 0.40) + 0.55 * sin(p.y * 2.0 - t * 0.46)
+  );
+}
+
+void main(){
+  float s = aSF.x;
+  float kind = aSF.y;
+  vec3 p = aPos;
+
+  // Living floral breeze in side view; settles still in top-down QR view for instant scanning!
+  float breeze = 1.0 - smoothstep(0.55, 0.94, uTop);
+  float mob = (kind < 0.5) ? 1.0 : (kind < 1.5 ? 0.65 : 0.15);
+  p += (0.018 * breeze * mob) * flow(p, uT);
+  p += (0.004 * breeze * mob) * flow(p * 3.4 + 4.0, uT * 1.7);
+
+  // In Top-Down QR View, gently flatten Y slightly so perspective doesn't distort outer QR cells,
+  // and fade stems & vase cleanly into dark shadow so ONLY the glowing 3D flowers form the QR!
+  float alpha = 1.0;
+  vec3 col = aCol;
+  if (kind > 0.5) {
+    alpha = 1.0 - smoothstep(0.45, 0.90, uTop);
+    col *= (0.12 + 0.88 * alpha);
+  } else {
+    // Keep exact (x, z) of every 3D blossom; gently level dome height near 90 deg so zero perspective skew!
+    p.y = mix(p.y, 0.30, smoothstep(0.55, 0.96, uTop));
+  }
+
+  vec3 q = uR * p;
+  float w = 7.4 - q.z;
+  gl_Position = vec4(q.x * uF / uAsp, (q.y + 0.12 * (1.0 - uTop)) * uF, (-q.z * 0.10) * w, w);
+  float sizeBoost = (kind < 0.5) ? mix(1.0, 1.32, smoothstep(0.60, 0.96, uTop)) : 1.0;
+  gl_PointSize = (alpha < 0.02) ? 0.0 : (uPs * sizeBoost * 7.4 / w);
+  vC = vec4(col, alpha);
+}`;
+
+const FS = `
+precision mediump float;
+uniform float uRound;
+varying vec4 vC;
+void main(){
+  if (uRound > 0.5) {
+    vec2 d = gl_PointCoord - 0.5;
+    if (dot(d, d) > 0.28) discard;
+  }
+  gl_FragColor = vC;
+}`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+
+const prog = gl.createProgram();
+gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+const loc = {};
+for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
+const U = {};
+for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uTop', 'uRound']) U[n] = gl.getUniformLocation(prog, n);
+
+const mainBuf = gl.createBuffer();
+let mainCount = 0;
+
+function loadBloomQR(urlText) {
+  const built = buildBloomVase(urlText || 'https://example.com');
+  gl.bindBuffer(gl.ARRAY_BUFFER, mainBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, built.data, gl.STATIC_DRAW);
+  mainCount = built.count;
+}
+
+function bind(buf) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  const S = 44;
+  if (loc.aPos >= 0) { gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, S, 0); }
+  if (loc.aCol >= 0) { gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, S, 12); }
+  if (loc.aVec >= 0) { gl.enableVertexAttribArray(loc.aVec); gl.vertexAttribPointer(loc.aVec, 3, gl.FLOAT, false, S, 24); }
+  if (loc.aSF >= 0)  { gl.enableVertexAttribArray(loc.aSF);  gl.vertexAttribPointer(loc.aSF,  2, gl.FLOAT, false, S, 36); }
+}
+
+const defaultUrl = (typeof location !== 'undefined' && location.href && !location.href.startsWith('about:'))
+  ? location.href.replace(/[^/]*$/, 'envelope.html')
+  : 'http://localhost:8765/envelope.html';
+
+const urlInput = document.getElementById('urlInput');
+const modeTitle = document.getElementById('modeTitle');
+const modeSub = document.getElementById('modeSub');
+const angleFill = document.getElementById('angleFill');
+const btnToggleView = document.getElementById('btnToggleView');
+
+urlInput.value = defaultUrl;
+loadBloomQR(defaultUrl);
+
+// ============================================================================
+// SCROLL TO TOP-DOWN QR + DRAG HORIZONTALLY TO SPIN THE 3D VASE OF FLOWERS!
+// ============================================================================
+let scrollTarget = 0, scrollCur = 0;
+let spinTarget = 0, spinCur = 0;
+
+addEventListener('wheel', e => {
+  e.preventDefault();
+  scrollTarget = clamp(scrollTarget + e.deltaY * 0.0014, 0, 1);
+}, { passive: false });
+
+let dragStart = null;
+cv.addEventListener('pointerdown', e => { dragStart = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointermove', e => {
+  mouse.tx = e.clientX / W * 2 - 1;
+  mouse.ty = e.clientY / H * 2 - 1;
+  if (dragStart) {
+    const dx = e.clientX - dragStart.x;
+    const dy = dragStart.y - e.clientY;
+    dragStart = { x: e.clientX, y: e.clientY };
+    spinTarget += dx * 0.008;
+    scrollTarget = clamp(scrollTarget + dy * 0.0036, 0, 1);
+  }
+});
+addEventListener('pointerup', () => { dragStart = null; });
+addEventListener('pointercancel', () => { dragStart = null; });
+
+btnToggleView.addEventListener('click', () => {
+  scrollTarget = scrollTarget < 0.5 ? 1 : 0;
+  if (scrollTarget > 0.5) spinTarget = 0; // align straight for scanning
+});
+
+document.getElementById('btnApplyUrl').addEventListener('click', () => {
+  const val = urlInput.value.trim();
+  if (val) { loadBloomQR(val); scrollTarget = 1; spinTarget = 0; }
+});
+urlInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const val = urlInput.value.trim();
+    if (val) { loadBloomQR(val); scrollTarget = 1; spinTarget = 0; }
+  }
+});
+
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  gl.viewport(0, 0, cv.width, cv.height);
+}
+addEventListener('resize', resize);
+resize();
+
+const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+let t = 0, last = performance.now();
+
+function frameLoop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  t += dt;
+
+  scrollCur += (scrollTarget - scrollCur) * 0.075;
+  // Auto-unwind spin smoothly to 0 when approaching Top-Down QR view so QR aligns cleanly!
+  const targetSpinEff = spinTarget * (1.0 - smooth(0.55, 0.95, scrollCur));
+  spinCur += (targetSpinEff - spinCur) * 0.08;
+  mouse.x += (mouse.tx - mouse.x) * 0.05;
+  mouse.y += (mouse.ty - mouse.y) * 0.05;
+
+  angleFill.style.height = `${Math.round(scrollCur * 100)}%`;
+  if (scrollCur > 0.80) {
+    modeTitle.textContent = 'Bloom QR — Scan Me ♡';
+    modeSub.textContent = 'Top-Down View • Every blossom forms the QR code';
+    btnToggleView.textContent = 'Side Vase View ↻';
+  } else if (scrollCur < 0.20) {
+    modeTitle.textContent = 'Bloom Bouquet ♡';
+    modeSub.textContent = 'Scroll down to look from above • Drag to spin vase';
+    btnToggleView.textContent = 'Top QR View ↻';
+  } else {
+    modeTitle.textContent = 'Looking From Above... ♡';
+    modeSub.textContent = 'Keep scrolling to reveal the floral QR';
+  }
+
+  const damp = 1.0 - smooth(0.65, 0.98, scrollCur);
+  const ax = scrollCur * (Math.PI * 0.5) + (Math.sin(t * 0.17 + 1.0) * 0.03 + mouse.y * 0.10) * damp;
+  const ay = spinCur + (Math.sin(t * 0.22) * 0.10 + mouse.x * 0.22) * damp;
+  const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+  const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+
+  const asp = cv.width / cv.height;
+  gl.depthMask(true);
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+
+  gl.uniformMatrix3fv(U.uR, false, R);
+  gl.uniform1f(U.uT, t);
+  gl.uniform1f(U.uAsp, asp);
+  gl.uniform1f(U.uF, Math.min(7.4 / 2.25, 7.4 * asp / 2.05));
+  gl.uniform1f(U.uPs, Math.max(2.0, Math.min(cv.height, cv.width * 1.1) / 860 * 3.0));
+  gl.uniform1f(U.uTop, scrollCur);
+
+  gl.disable(gl.BLEND);
+  gl.depthMask(true);
+  gl.uniform1f(U.uRound, 1.0);
+  bind(mainBuf);
+  gl.drawArrays(gl.POINTS, 0, mainCount);
+
+  requestAnimationFrame(frameLoop);
+}
+requestAnimationFrame(frameLoop);
+</script>
+</body>
+</html>

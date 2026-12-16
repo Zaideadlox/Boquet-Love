@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>For You ♡ — 3D Point-Lines Envelope</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500;1,600&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    user-select: none;
+    font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
+    color: #fff3f5;
+  }
+  canvas#gl {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: pointer;
+  }
+
+  /* Minimal floating caption under the closed 3D envelope */
+  .caption-bottom {
+    position: fixed;
+    left: 0; right: 0;
+    bottom: clamp(22px, 5.5vh, 56px);
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+    pointer-events: none;
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .caption-bottom.hidden {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  .env-msg {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: clamp(23px, 4.8vw, 31px);
+    line-height: 1.24;
+    color: #fce6eb;
+    text-shadow: 0 2px 18px rgba(175, 42, 76, 0.55);
+  }
+  .tap-hint {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    color: #f3a6b8;
+  }
+  .tap-chevron {
+    width: 18px;
+    height: 18px;
+    animation: bob 1.8s ease-in-out infinite;
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); opacity: 0.65; }
+    50% { transform: translateY(5px); opacity: 1; }
+  }
+
+  /* Subtle floating reaction text when "No..." is clicked */
+  .reaction-toast {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(22px, 5vh, 48px);
+    transform: translateX(-50%) translateY(10px);
+    z-index: 10;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: clamp(20px, 4.4vw, 26px);
+    color: #ffdbe4;
+    text-shadow: 0 2px 18px rgba(190, 42, 78, 0.65);
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.45s ease, transform 0.45s ease;
+  }
+  .reaction-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Minimal celebration overlay after clicking 3D "Yes! ♡" */
+  .celeb-bar {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(26px, 6.5vh, 62px);
+    transform: translateX(-50%) translateY(20px);
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.7s ease, transform 0.7s cubic-bezier(.22,1,.36,1);
+  }
+  .celeb-bar.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+  .celeb-title {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: clamp(26px, 5.5vw, 36px);
+    color: #fff0f4;
+    text-shadow: 0 2px 24px rgba(200, 46, 86, 0.75);
+  }
+  .celeb-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 30px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #aa2f4c 0%, #821b33 100%);
+    color: #fff9fa;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-decoration: none;
+    box-shadow: 0 10px 28px rgba(160, 34, 66, 0.55), inset 0 1px 0 rgba(255, 224, 232, 0.35);
+    transition: transform 0.25s cubic-bezier(.34,1.56,.64,1), box-shadow 0.25s ease;
+  }
+  .celeb-link:hover {
+    transform: translateY(-2px) scale(1.04);
+    box-shadow: 0 14px 36px rgba(190, 42, 78, 0.7);
+  }
+  .celeb-bar.warping {
+    opacity: 0 !important;
+    transform: translateX(-50%) translateY(-16px) scale(0.95);
+    pointer-events: none;
+  }
+
+  /* Cinematic 3D portal curtain into lilies.html */
+  .warp-curtain {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: radial-gradient(circle at 50% 50%, rgba(44, 6, 18, 0.96) 0%, #000 68%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.85s cubic-bezier(.4,0,.2,1);
+  }
+  .warp-curtain.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .warp-curtain-msg {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: clamp(26px, 5.6vw, 40px);
+    letter-spacing: 0.03em;
+    color: #fff0f4;
+    text-align: center;
+    padding: 0 24px;
+    text-shadow: 0 2px 26px rgba(218, 48, 92, 0.82), 0 0 44px rgba(180, 28, 68, 0.45);
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+    transition: opacity 0.7s ease 0.2s, transform 0.75s cubic-bezier(.22,1,.36,1) 0.2s;
+  }
+  .warp-curtain.show .warp-curtain-msg {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+</style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div class="caption-bottom" id="captionBottom">
+    <p class="env-msg">I have something<br>special for you...</p>
+    <div class="tap-hint">
+      <span>Tap to open</span>
+      <svg class="tap-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 12 15 18 9"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="reaction-toast" id="reactionToast"></div>
+
+  <div class="celeb-bar" id="celebBar">
+    <div class="celeb-title">Yay! You made me so happy ♡</div>
+    <a class="celeb-link" id="celebLink" href="./lilies.html">Open Your Bouquet ♡</a>
+  </div>
+
+  <div class="warp-curtain" id="warpCurtain">
+    <div class="warp-curtain-msg">A bouquet of lilies for you, Aulia… ♡</div>
+  </div>
+
+<script>
+'use strict';
+
+const TAU = Math.PI * 2;
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+if (!gl) throw new Error('WebGL unavailable');
+
+let _s = 20261218;
+function rand() { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; }
+const rnd = (a, b) => a + rand() * (b - a);
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const mix = (a, b, t) => a + (b - a) * t;
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+const LIGHT1 = norm([-0.34, 0.56, 0.76]);
+const LIGHT2 = norm([0.52, 0.24, 0.82]);
+const VIEW = [0, 0, 1];
+
+// Part IDs encoded in aSF.y for PTS:
+// 0 = Closed envelope body (back wall + front pocket flaps)
+// 1 = 3D Letter Paper ("I really like you... Will you be my girlfriend? ♡")
+// 2 = 3D Wax Seal (scatters into ruby stardust when ribbon unties)
+// 3 = Corner 3D pink blossoms & floating petals
+// 4 = Celebration 3D floating hearts (blooms on clicking 3D Yes! ♡)
+// 5 = Top Triangular Flap (hinges open 0 -> 180 deg in 3D!)
+// 6 = Wrapping Satin Ribbon + Bow (unties & unfurls outward in 3D!)
+// 7 = 3D Pill Button: "Yes! ♡"
+// 8 = 3D Pill Button: "No... ♡"
+const PTS = [], HAIR = [], CONN = [];
+const surfSamples = [];
+
+function put(arr, p, c, v, seed, flag) {
+  arr.push(p[0], p[1], p[2], clamp(c[0], 0, 1), clamp(c[1], 0, 1), clamp(c[2], 0, 1), v[0], v[1], v[2], seed, flag);
+}
+
+function shade(n, baseCol, specAmt = 0.12, specPow = 20, amb = 0.38, grain = 0.10) {
+  if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+  const d1 = Math.max(0, dot3(n, LIGHT1));
+  const d2 = Math.max(0, dot3(n, LIGHT2));
+  const rim = Math.pow(1 - Math.max(0, n[2]), 2.2) * 0.16;
+  let sh = (amb + 0.62 * d1 + 0.22 * d2 + rim) * (1 - grain * 0.5 + grain * rand());
+  if (rand() < 0.025) sh *= 1.32;
+  let sp = 0;
+  if (specAmt > 0) {
+    const h = norm([LIGHT1[0] + VIEW[0], LIGHT1[1] + VIEW[1], LIGHT1[2] + VIEW[2]]);
+    sp = Math.pow(Math.max(0, dot3(n, h)), specPow) * specAmt;
+  }
+  return [baseCol[0] * sh + sp, baseCol[1] * sh + sp * 0.92, baseCol[2] * sh + sp * 0.95];
+}
+
+function satinShade(n, edgeDist = 0, darkMul = 1.0) {
+  if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+  const d1 = Math.max(0, dot3(n, LIGHT1));
+  const d2 = Math.max(0, dot3(n, LIGHT2));
+  const h = norm([LIGHT1[0] + VIEW[0], LIGHT1[1] + VIEW[1], LIGHT1[2] + VIEW[2]]);
+  const sheen = Math.pow(Math.max(0, dot3(n, h)), 12) * 0.58;
+  const spec = Math.pow(Math.max(0, dot3(n, h)), 40) * 0.38;
+  let col = mix3([0.28, 0.02, 0.08], [0.64, 0.08, 0.22], 0.34 + 0.66 * d1 + 0.18 * d2);
+  col = mix3(col, [0.94, 0.36, 0.50], clamp(sheen, 0, 0.85));
+  if (edgeDist > 0.90) col = mix3(col, [0.98, 0.58, 0.68], 0.35);
+  const g = rnd(0.92, 1.08) * darkMul;
+  return [col[0] * g + spec * 0.85, col[1] * g + spec * 0.48, col[2] * g + spec * 0.60];
+}
+
+function addEdgeHair(p, dir, len, cBase, cTip) {
+  const d = norm([dir[0] + rnd(-0.4, 0.4), dir[1] + rnd(-0.4, 0.4), dir[2] + rnd(-0.3, 0.3)]);
+  const v = [d[0] * len, d[1] * len, d[2] * len];
+  const s = rand();
+  put(HAIR, p, cBase, v, s, 0);
+  put(HAIR, p, cTip, v, s, 1);
+}
+
+// ============================================================================
+// OFFSCREEN 2D CANVAS RASTERIZERS FOR RAZOR-SHARP 3D POINT-CLOUD TYPOGRAPHY
+// ============================================================================
+function makeLetterSampler() {
+  if (typeof document === 'undefined' || !document.createElement) return () => ({ ink: 0, wm: 0 });
+  const W = 768, H = 512;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  if (!ctx) return () => ({ ink: 0, wm: 0 });
+
+  // Soft rose-heart watermark drawn in green channel, crisp text drawn in red channel!
+  ctx.clearRect(0, 0, W, H);
+  // Watermark heart
+  ctx.save();
+  ctx.filter = 'blur(12px)';
+  ctx.fillStyle = 'rgba(0, 255, 0, 0.85)';
+  ctx.beginPath();
+  const wx = W * 0.5, wy = H * 0.54, ws = 110;
+  ctx.moveTo(wx, wy + ws * 0.82);
+  ctx.bezierCurveTo(wx - ws * 1.55, wy - ws * 0.1, wx - ws * 0.9, wy - ws * 1.28, wx, wy - ws * 0.38);
+  ctx.bezierCurveTo(wx + ws * 0.9, wy - ws * 1.28, wx + ws * 1.55, wy - ws * 0.1, wx, wy + ws * 0.82);
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp confession text in red channel
+  ctx.fillStyle = '#ff0000';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 80px "Cormorant Garamond", Georgia, "Times New Roman", serif';
+  ctx.fillText('I really like you...', W * 0.5, H * 0.27);
+  ctx.fillText('Will you be my', W * 0.5, H * 0.51);
+  ctx.fillText('girlfriend?', W * 0.44, H * 0.75);
+
+  // Outline heart next to "girlfriend?"
+  ctx.strokeStyle = '#ff0000';
+  ctx.lineWidth = 6.2;
+  ctx.beginPath();
+  const hx = W * 0.745, hy = H * 0.745, hs = 26;
+  ctx.moveTo(hx, hy + hs * 0.75);
+  ctx.bezierCurveTo(hx - hs * 1.48, hy - hs * 0.14, hx - hs * 0.88, hy - hs * 1.25, hx, hy - hs * 0.36);
+  ctx.bezierCurveTo(hx + hs * 0.88, hy - hs * 1.25, hx + hs * 1.48, hy - hs * 0.14, hx, hy + hs * 0.75);
+  ctx.stroke();
+
+  const data = ctx.getImageData(0, 0, W, H).data;
+  return (u, v) => {
+    const px = clamp(Math.floor(u * (W - 1)), 0, W - 1);
+    const py = clamp(Math.floor((1 - v) * (H - 1)), 0, H - 1);
+    const idx = (py * W + px) * 4;
+    return { ink: data[idx] / 255, wm: data[idx + 1] / 255 };
+  };
+}
+
+function makeButtonSampler(label) {
+  if (typeof document === 'undefined' || !document.createElement) return () => 0;
+  const W = 512, H = 160;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  if (!ctx) return () => 0;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 66px "Quicksand", system-ui, sans-serif';
+  ctx.fillText(label, W * 0.44, H * 0.52);
+
+  // Clean outline heart beside button label
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  const hx = W * 0.71, hy = H * 0.51, hs = 20;
+  ctx.moveTo(hx, hy + hs * 0.75);
+  ctx.bezierCurveTo(hx - hs * 1.45, hy - hs * 0.14, hx - hs * 0.85, hy - hs * 1.22, hx, hy - hs * 0.35);
+  ctx.bezierCurveTo(hx + hs * 0.85, hy - hs * 1.22, hx + hs * 1.45, hy - hs * 0.14, hx, hy + hs * 0.75);
+  ctx.stroke();
+
+  const data = ctx.getImageData(0, 0, W, H).data;
+  return (u, v) => {
+    const px = clamp(Math.floor(u * (W - 1)), 0, W - 1);
+    const py = clamp(Math.floor((1 - v) * (H - 1)), 0, H - 1);
+    return data[(py * W + px) * 4 + 3] / 255;
+  };
+}
+
+// ============================================================================
+// 1. CLOSED ENVELOPE BODY (Part 0) + HINGED TOP FLAP (Part 5)
+// ============================================================================
+const ENV_XL = -1.26, ENV_XR = 1.26, ENV_YB = -0.68, ENV_YT = 0.52;
+
+function addEnvelopeBody() {
+  // Deep burgundy inner pocket wall (visible once top flap swings open!)
+  for (let i = 0; i < 16000; i++) {
+    const x = rnd(ENV_XL, ENV_XR), y = rnd(ENV_YB, ENV_YT);
+    const z = -0.10;
+    const col = mix3([0.36, 0.03, 0.10], [0.68, 0.12, 0.26], smooth(ENV_YB, ENV_YT, y));
+    put(PTS, [x, y, z], shade([0, 0.12, 0.99], col, 0.14, 18, 0.30, 0.09), [0, 0, 0], rand(), 0.0);
+  }
+
+  function fillTri(A, B, C, zFn, colFn, nPts) {
+    for (let i = 0; i < nPts; i++) {
+      const r1 = Math.sqrt(rand()), r2 = rand();
+      const wA = 1 - r1, wB = r1 * (1 - r2), wC = r1 * r2;
+      const x = wA * A[0] + wB * B[0] + wC * C[0];
+      const y = wA * A[1] + wB * B[1] + wC * C[1];
+      const z = zFn(x, y);
+      const n = norm([0.04 * x, 0.06, 0.99]);
+      put(PTS, [x, y, z], shade(n, colFn(x, y, wA, wB, wC), 0.12, 18, 0.40, 0.07), [0, 0, 0], rand(), 0.0);
+      if (i % 140 === 0) surfSamples.push([x, y, z]);
+    }
+  }
+
+  // Left & Right front pocket triangles
+  fillTri([ENV_XL, ENV_YT], [0.05, -0.08], [ENV_XL, ENV_YB],
+    (x) => 0.06 + 0.02 * smooth(ENV_XL, 0, x),
+    (x, y, wA, wB, wC) => {
+      let c = mix3([0.92, 0.76, 0.76], [0.99, 0.91, 0.90], smooth(ENV_YB, ENV_YT, y) * 0.6 + 0.3);
+      if (wC < 0.022) c = [1.0, 0.96, 0.96];
+      return c;
+    }, 30000);
+
+  fillTri([ENV_XR, ENV_YT], [-0.05, -0.08], [ENV_XR, ENV_YB],
+    (x) => 0.065 + 0.02 * smooth(ENV_XR, 0, x),
+    (x, y, wA, wB, wC) => {
+      let c = mix3([0.90, 0.74, 0.74], [0.98, 0.89, 0.88], smooth(ENV_YB, ENV_YT, y) * 0.6 + 0.3);
+      if (wC < 0.022) c = [1.0, 0.96, 0.96];
+      return c;
+    }, 30000);
+
+  // Bottom overlapping front triangle
+  fillTri([ENV_XL, ENV_YB], [0.0, 0.05], [ENV_XR, ENV_YB],
+    (x, y) => 0.10 + 0.025 * (1 - Math.abs(x) / 1.3) + 0.015 * smooth(ENV_YB, 0.05, y),
+    (x, y, wA, wB, wC) => {
+      let c = mix3([0.88, 0.71, 0.72], [0.99, 0.92, 0.91], smooth(ENV_YB, 0.05, y));
+      if (Math.min(wA, wC) < 0.022 && y > ENV_YB + 0.05) c = mix3(c, [1.0, 0.97, 0.97], 0.7);
+      return c;
+    }, 38000);
+}
+
+function addHingedTopFlap() {
+  // Part 5: Top triangular flap starting CLOSED (folded down to y = -0.14, z = +0.15)
+  // In the vertex shader, Part 5 rotates smoothly around the top hinge y = ENV_YT (0.52)
+  // from 0 deg (closed) to 180 deg (open upward!), exposing its burgundy inner lining!
+  const A = [ENV_XL, ENV_YT], B = [ENV_XR, ENV_YT], C = [0.0, -0.16];
+  for (let i = 0; i < 44000; i++) {
+    const r1 = Math.sqrt(rand()), r2 = rand();
+    const wA = 1 - r1, wB = r1 * (1 - r2), wC = r1 * r2;
+    const x = wA * A[0] + wB * B[0] + wC * C[0];
+    const y = wA * A[1] + wB * B[1] + wC * C[1];
+    // Slightly rounded tip curve
+    const isOuter = rand() < 0.62;
+    const z = isOuter ? (0.145 + 0.02 * (1 - Math.abs(x) / 1.3)) : 0.125;
+    let col;
+    if (isOuter) {
+      col = mix3([0.99, 0.92, 0.91], [0.91, 0.74, 0.75], smooth(ENV_YT, -0.16, y));
+      if (Math.min(wA, wB) < 0.024) col = [1.0, 0.97, 0.97]; // crisp bright folded edge
+      col = shade([0.05 * x, 0.18, 0.98], col, 0.14, 18, 0.42, 0.07);
+    } else {
+      // Rich burgundy satin lining on the underside of the flap (visible when open!)
+      col = satinShade([0.1 * x, -0.15, 0.98], Math.min(wA, wB) < 0.04 ? 0.94 : 0);
+    }
+    // Store isOuter flag in aVec.x (1 = outer cream, 0 = inner burgundy)
+    put(PTS, [x, y, z], col, [isOuter ? 1 : 0, 0, 0], rand(), 5.0);
+  }
+}
+
+// ============================================================================
+// 2. WRAPPING SATIN BURGUNDY RIBBON + 3D BOW (Part 6 — Unties on Click!)
+// ============================================================================
+function addWrappingRibbonAndBow() {
+  // Horizontal satin band wrapped cleanly around the closed envelope waist (y = -0.12)
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 11000; i++) {
+      const u = rand(), v = rnd(-1, 1);
+      const x = side * mix(0.05, 1.30, u);
+      const y = -0.12 + v * 0.092;
+      const z = 0.175 + 0.015 * Math.cos(v * 2.2) - 0.03 * Math.pow(u, 3);
+      const n = norm([0.1 * side, v * 0.35, 0.93]);
+      // aVec stores untie direction: sweeps outward left/right, forward, and gently floats away
+      const untie = [side * (0.95 + 0.85 * u), 0.35 * Math.sin(u * Math.PI) + 0.25 * v, 0.55 + 0.45 * u];
+      put(PTS, [x, y, z], satinShade(n, Math.abs(v)), untie, rand(), 6.0);
+    }
+  }
+
+  // Vertical satin band crossing the closed envelope (x = 0)
+  for (const dirY of [-1, 1]) {
+    for (let i = 0; i < 7500; i++) {
+      const u = rand(), v = rnd(-1, 1);
+      const x = v * 0.088;
+      const y = -0.12 + dirY * mix(0.05, dirY > 0 ? 0.66 : 0.58, u);
+      const z = 0.172 + 0.012 * Math.cos(v * 2.2);
+      const n = norm([v * 0.35, 0.1 * dirY, 0.93]);
+      const untie = [v * 0.6, dirY * (0.9 + 0.8 * u), 0.5 + 0.4 * u];
+      put(PTS, [x, y, z], satinShade(n, Math.abs(v)), untie, rand(), 6.0);
+    }
+  }
+
+  // Sculpted 3D Satin Bow Loops tied right over the center!
+  const cx = 0.0, cy = -0.12, cz = 0.21;
+  for (const side of [-1, 1]) {
+    for (const wall of [0, 1]) {
+      const nPts = wall ? 6800 : 3200;
+      for (let i = 0; i < nPts; i++) {
+        const u = rand(), v = rnd(-1, 1);
+        const th = u * Math.PI;
+        const xLoop = side * (0.04 + 0.52 * Math.pow(Math.sin(th), 0.88));
+        const yArch = (wall ? 0.14 : -0.11) * Math.sin(th) - 0.03 * Math.sin(th * 2);
+        const w = mix(0.07, 0.18, Math.pow(Math.sin(th), 0.72));
+        const zDepth = wall ? cz + 0.11 * Math.sin(th) : cz - 0.04 * Math.sin(th);
+        const n = norm([side * Math.cos(th) * 0.45, v * 0.4 + (wall ? 0.25 : -0.25), 0.85]);
+        const untie = [side * (1.25 + 0.7 * Math.sin(th)), 0.45 + 0.35 * (wall ? 1 : -1), 0.85 + 0.4 * Math.sin(th)];
+        put(PTS, [cx + xLoop, cy + yArch + v * w * 0.5, zDepth], satinShade(n, Math.abs(v), wall ? 1.0 : 0.55), untie, rand(), 6.0);
+      }
+    }
+    // Two graceful bow tails hanging down over the bottom flap
+    for (let i = 0; i < 4800; i++) {
+      const u = rand(), v = rnd(-1, 1);
+      if (u > 1.0 - 0.12 * (1.0 - Math.abs(v))) continue; // swallowtail notch
+      const x = cx + side * (0.06 + 0.30 * Math.pow(u, 0.9)) + v * mix(0.08, 0.16, u) * 0.55;
+      const y = cy - 0.04 - 0.62 * u;
+      const z = cz + 0.04 + 0.035 * Math.sin(u * 4.5 + side);
+      const n = norm([side * 0.2, 0.15, 0.96]);
+      const untie = [side * (1.1 + 0.6 * u), -0.45 - 0.55 * u, 0.75 + 0.3 * u];
+      put(PTS, [x, y, z], satinShade(n, Math.abs(v)), untie, rand(), 6.0);
+    }
+  }
+}
+
+function addWaxSeal(cx, cy, cz) {
+  // Part 2: 3D Glossy Melted Burgundy Wax Seal with Raised Blush-Pink Heart
+  for (let i = 0; i < 18000; i++) {
+    const th = rnd(0, TAU), rr = Math.sqrt(rand());
+    const rimWave = 0.22 + 0.018 * Math.sin(5 * th + 0.4) + 0.011 * Math.cos(7 * th - 0.9);
+    const r = rr * rimWave;
+    const lx = Math.cos(th) * r, ly = Math.sin(th) * r;
+    const rimBump = 0.045 * Math.exp(-Math.pow((rr - 0.84) / 0.16, 2));
+    const outerDrop = -0.04 * smooth(0.88, 1.0, rr);
+    const bed = 0.024 * (1 - smooth(0.75, 1.0, rr));
+    const hx = lx / 0.098, hy = (ly + 0.008) / 0.098;
+    const a = hx * hx + hy * hy - 1.0;
+    const hv = a * a * a - hx * hx * hy * hy * hy;
+    const inHeart = hv < 0;
+    const lz = bed + rimBump + outerDrop + (inHeart ? 0.03 * clamp(-hv * 3.5, 0.25, 1) : 0);
+    const n = norm([lx * 1.5, ly * 1.5, 1.0 + (inHeart ? 0.45 : 0)]);
+    const col = inHeart
+      ? mix3([0.84, 0.30, 0.42], [1.0, 0.68, 0.76], smooth(-0.07, 0.07, ly))
+      : rr > 0.74
+        ? mix3([0.46, 0.04, 0.12], [0.78, 0.15, 0.28], 0.5 + 0.5 * Math.sin(th + 1.2))
+        : [0.54, 0.06, 0.16];
+    const sv = [Math.cos(th) * rnd(0.5, 1.3), Math.sin(th) * rnd(0.5, 1.3) + 0.35, rnd(0.6, 1.2)];
+    put(PTS, [cx + lx, cy + ly, cz + lz], shade(n, col, 0.48, 34, 0.30, 0.08), sv, rand(), 2.0);
+  }
+}
+
+// ============================================================================
+// 3. 3D LETTER PAPER ("I really like you... Will you be my girlfriend? ♡")
+// ============================================================================
+function addLetterPaper() {
+  // Part 1: Starts hidden inside the closed envelope; glides up & forward when opened!
+  const sample = makeLetterSampler();
+  const w = 1.22, h = 0.80;
+  for (let i = 0; i < 96000; i++) {
+    const u = rand(), v = rand();
+    const lx = (u - 0.5) * 2 * w;
+    const ly = (v - 0.5) * 2 * h;
+    // Rounded corners (radius 0.14)
+    const cx = Math.max(0, Math.abs(lx) - (w - 0.14));
+    const cy = Math.max(0, Math.abs(ly) - (h - 0.14));
+    if (cx * cx + cy * cy > 0.14 * 0.14) continue;
+
+    // Gentle 3D pillowed cardstock curvature + crisp beveled rim
+    const dRim = Math.min(w - Math.abs(lx), h - Math.abs(ly));
+    const lz = 0.025 * Math.cos((u - 0.5) * Math.PI * 0.85) - 0.018 * (1 - smooth(0, 0.06, dRim));
+    const n = norm([-0.06 * (u - 0.5), 0.04 * (v - 0.5), 0.99]);
+
+    const { ink, wm } = sample(u, v);
+    let col = mix3([0.98, 0.91, 0.89], [1.0, 0.98, 0.97], 0.45 + 0.45 * v);
+    if (wm > 0.04) col = mix3(col, [0.96, 0.76, 0.81], wm * 0.36);
+    if (dRim < 0.02) col = [1.0, 0.96, 0.96];
+    if (ink > 0.06) {
+      col = mix3(col, [0.28, 0.04, 0.11], clamp(ink * 1.25, 0, 1));
+    }
+    const finalCol = ink > 0.35
+      ? [col[0] * rnd(0.94, 1.06), col[1] * rnd(0.94, 1.06), col[2] * rnd(0.94, 1.06)]
+      : shade(n, col, 0.08, 16, 0.52, 0.05);
+    put(PTS, [lx, ly, lz], finalCol, [0, 0, 0], rand(), 1.0);
+  }
+}
+
+// ============================================================================
+// 4. REAL 3D WEBGL PILL BUTTONS: "Yes! ♡" (Part 7) & "No... ♡" (Part 8)
+// ============================================================================
+function add3DPillButton(partId, label, isPrimary) {
+  // Local coordinates centered at (0, 0, 0); positioned in 3D by vertex shader!
+  const sample = makeButtonSampler(label);
+  const hw = 0.76, hh = 0.22, thick = 0.065;
+
+  // Front face + rounded beveled 3D edge wall
+  for (let i = 0; i < 28000; i++) {
+    const u = rand(), v = rand();
+    const lx = (u - 0.5) * 2 * hw;
+    const ly = (v - 0.5) * 2 * hh;
+    // Capsule / pill SDF (radius = hh)
+    const capX = Math.max(0, Math.abs(lx) - (hw - hh));
+    const dist = Math.hypot(capX, ly);
+    if (dist > hh) continue;
+
+    const edgeT = dist / hh; // 0 = center, 1 = outer capsule rim
+    const isBorder = edgeT > 0.87;
+    // 3D pillowed dome + extruded rim thickness
+    const lz = thick * Math.sqrt(Math.max(0.02, 1.0 - Math.pow(smooth(0.68, 1.0, edgeT), 2.0)));
+    const nx = dist > 0.001 ? (capX / dist) * Math.sign(lx) * smooth(0.65, 1.0, edgeT) * 0.7 : 0;
+    const ny = dist > 0.001 ? (ly / dist) * smooth(0.65, 1.0, edgeT) * 0.7 : 0;
+    const n = norm([nx, ny, 0.92]);
+
+    const ink = sample(u, v);
+    let col;
+    if (isPrimary) {
+      // Solid glossy satin burgundy 3D pill with bright cream-white "Yes! ♡"
+      col = satinShade(n, isBorder ? 0.93 : 0);
+      if (ink > 0.08) col = mix3(col, [1.0, 0.97, 0.98], clamp(ink * 1.25, 0, 1));
+    } else {
+      // Blush-cream 3D pill with crisp burgundy outline border & burgundy "No... ♡"
+      col = isBorder
+        ? [0.64, 0.14, 0.26]
+        : shade(n, mix3([0.96, 0.88, 0.89], [1.0, 0.96, 0.96], 0.5 + 0.4 * v), 0.12, 18, 0.52, 0.05);
+      if (ink > 0.08 && !isBorder) col = mix3(col, [0.30, 0.04, 0.12], clamp(ink * 1.25, 0, 1));
+    }
+    put(PTS, [lx, ly, lz], col, [0, 0, 0], rand(), partId);
+  }
+}
+
+// ============================================================================
+// 5. CORNER 3D BLOSSOMS, FLOATING PETALS & CELEBRATION 3D HEARTS
+// ============================================================================
+function addBlossom(cx, cy, cz, R, tiltX = 0, tiltY = 0) {
+  const baseA = rnd(0, TAU);
+  for (let p = 0; p < 5; p++) {
+    const a = baseA + p * TAU / 5 + rnd(-0.08, 0.08);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    for (let i = 0; i < 1200; i++) {
+      const u = Math.pow(rand(), 0.68), v = rnd(-1, 1);
+      const w = R * 0.48 * Math.sin(Math.PI * Math.pow(u, 0.56));
+      const lx = R * (0.12 + 0.88 * u), ly = v * w;
+      const lz = R * (0.22 * Math.sin(Math.PI * u) - 0.10 * v * v * u);
+      const rx = ca * lx - sa * ly, ry = sa * lx + ca * ly;
+      const wx = cx + rx, wy = cy + ry * Math.cos(tiltX) - lz * Math.sin(tiltX);
+      const wz = cz + ry * Math.sin(tiltX) + lz * Math.cos(tiltX) + rx * Math.sin(tiltY);
+      const n = norm([ca * 0.25, sa * 0.25, 0.94]);
+      let col = mix3([0.92, 0.36, 0.54], [1.0, 0.76, 0.84], smooth(0.12, 0.90, u));
+      col = mix3(col, [1.0, 0.93, 0.95], smooth(0.82, 1.0, u) * 0.6);
+      put(PTS, [wx, wy, wz], shade(n, col, 0.10, 14, 0.42, 0.09), [0, 0, 0], rand(), 3.0);
+    }
+    for (let i = 0; i < 40; i++) {
+      const u = 0.2 + 0.8 * rand(), v = rand() < 0.5 ? -1 : 1;
+      const w = R * 0.48 * Math.sin(Math.PI * Math.pow(u, 0.56));
+      const lx = R * (0.12 + 0.88 * u), ly = v * w;
+      const rx = ca * lx - sa * ly, ry = sa * lx + ca * ly;
+      addEdgeHair([cx + rx, cy + ry, cz + 0.02], [ca, sa, 0.4], R * rnd(0.08, 0.16), [1.0, 0.78, 0.86], [1.0, 0.96, 0.98]);
+    }
+  }
+  for (let i = 0; i < 300; i++) {
+    const a = rnd(0, TAU), r = R * 0.16 * Math.sqrt(rand());
+    put(PTS, [cx + Math.cos(a) * r, cy + Math.sin(a) * r, cz + R * 0.10], [1.0, 0.86, 0.36].map(x => x * rnd(0.85, 1.1)), [0, 0, 0], rand(), 3.0);
+  }
+}
+
+function addFloatingPetals() {
+  const spots = [
+    [1.05, 1.32, 0.12, 0.15], [-1.36, 1.12, -0.05, 0.14], [1.52, 0.56, 0.16, 0.13],
+    [1.02, -0.86, 0.22, 0.17], [-1.05, -1.04, 0.20, 0.13], [1.62, -0.38, 0.05, 0.13],
+    [-1.62, 0.32, 0.10, 0.13], [0.22, 1.44, -0.10, 0.11], [-0.62, 1.38, 0.06, 0.12],
+  ];
+  for (const [cx, cy, cz, R] of spots) {
+    const rot = rnd(0, TAU), cr = Math.cos(rot), sr = Math.sin(rot);
+    for (let i = 0; i < 380; i++) {
+      const a = rnd(0, TAU), r = Math.sqrt(rand());
+      const lx = Math.cos(a) * R * r, ly = Math.sin(a) * R * 0.58 * r;
+      const lz = R * 0.24 * (1 - r * r);
+      const x = cx + lx * cr - ly * sr, y = cy + lx * sr + ly * cr, z = cz + lz;
+      const col = mix3([0.95, 0.44, 0.62], [1.0, 0.82, 0.89], smooth(-R, R, lx));
+      put(PTS, [x, y, z], shade(norm([0.2, 0.3, 0.92]), col, 0.14, 16, 0.42, 0.10), [0, 0, 0], rand(), 3.0);
+    }
+  }
+}
+
+function addCelebrationHearts() {
+  for (let h = 0; h < 34; h++) {
+    const ang = (h / 34) * TAU + rnd(-0.12, 0.12);
+    const rad = rnd(0.75, 2.05);
+    const target = [Math.cos(ang) * rad, Math.sin(ang) * rad * 0.82 + rnd(-0.15, 0.42), rnd(0.25, 0.78)];
+    const sc = rnd(0.09, 0.18);
+    const hue = h % 3 === 0 ? [0.98, 0.22, 0.44] : h % 3 === 1 ? [1.0, 0.58, 0.72] : [0.84, 0.10, 0.30];
+    for (let i = 0; i < 240; i++) {
+      const t = rnd(0, TAU), fill = Math.pow(rand(), 0.55);
+      const hx = 16 * Math.pow(Math.sin(t), 3) / 17 * sc * fill;
+      const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17 * sc * fill;
+      const hz = sc * 0.28 * (1 - fill * fill) * (rand() < 0.5 ? 1 : -1);
+      put(PTS, [hx, hy, hz], hue.map(x => x * rnd(0.84, 1.18)), target, rand(), 4.0);
+    }
+  }
+}
+
+function buildScene() {
+  addEnvelopeBody();
+  addHingedTopFlap();
+  addWrappingRibbonAndBow();
+  addWaxSeal(0.0, -0.12, 0.25);
+  addLetterPaper();
+  add3DPillButton(7.0, 'Yes!', true);
+  add3DPillButton(8.0, 'No...', false);
+
+  addBlossom(-1.46, -1.36, 0.18, 0.38, 0.22, 0.18);
+  addBlossom(-1.08, -1.58, 0.12, 0.28, 0.15, 0.12);
+  addBlossom(1.44, -1.30, 0.20, 0.40, 0.18, -0.22);
+  addBlossom(1.08, -1.56, 0.14, 0.30, 0.14, -0.15);
+  addFloatingPetals();
+  addCelebrationHearts();
+
+  // Signature subtle luminous silk connection threads
+  const bins = new Map(), bh = 0.032;
+  surfSamples.forEach((p, i) => {
+    const k = Math.floor(p[1] / bh);
+    if (!bins.has(k)) bins.set(k, []);
+    bins.get(k).push(i);
+  });
+  let made = 0, guard = 0;
+  while (made < 2000 && guard++ < 60000) {
+    const a = surfSamples[(rand() * surfSamples.length) | 0];
+    const row = bins.get(Math.floor(a[1] / bh) + ((rand() * 3) | 0) - 1);
+    if (!row) continue;
+    const b = surfSamples[row[(rand() * row.length) | 0]];
+    const dx = Math.abs(a[0] - b[0]);
+    if (dx < 0.25 || dx > 1.25) continue;
+    const z = Math.min(a[2], b[2]) - rnd(0.08, 0.22);
+    const g = rnd(0.42, 0.85);
+    const col = [g, g * 0.84, g * 0.88];
+    put(CONN, [a[0], a[1], z], col, [0, 0, 0], rand(), 0.0);
+    put(CONN, [b[0], b[1], z], col, [0, 0, 0], rand(), 0.0);
+    made++;
+  }
+}
+
+// ============================================================================
+// WEBGL 1 SHADERS (Zero shared uniforms -> 100% precision-safe!)
+// ============================================================================
+const VS = `
+precision highp float;
+attribute vec3 aPos, aCol, aVec;
+attribute vec2 aSF;
+uniform mat3 uR;
+uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uMode;
+uniform float uRibbon, uFlap, uCard, uCeleb, uWarp;
+uniform float uYesHov, uNoHov, uYesScale;
+uniform vec2 uNoOff;
+varying vec4 vC;
+
+vec3 flow(vec3 p, float t){
+  return vec3(
+    sin(p.y * 1.6 + t * 0.52) + 0.55 * sin(p.z * 2.5 + p.x * 1.2 + t * 0.36),
+    sin(p.x * 1.8 + t * 0.45 + 1.6) + 0.55 * sin(p.z * 2.2 - t * 0.38 + p.y * 0.8),
+    sin(p.x * 2.1 + p.y * 1.0 + t * 0.42) + 0.55 * sin(p.y * 2.0 - t * 0.46)
+  );
+}
+
+void main(){
+  float s = aSF.x;
+  float flag = aSF.y;
+  vec3 p = aPos;
+  float alphaMul = 1.0;
+  float bright = 1.0;
+  float mob = 0.65;
+
+  if (uMode < 0.5) {
+    if (flag < 0.5) {
+      // Part 0: Envelope body gently settles back/down as the 3D letter emerges
+      p.y -= 0.62 * uCard;
+      p.z -= 0.52 * uCard;
+      alphaMul = 1.0 - 0.55 * uCard;
+    } else if (flag < 1.5) {
+      // Part 1: 3D Letter Paper rises out of the open envelope into center stage!
+      float e = uCard;
+      float sc = 0.42 + 0.58 * e;
+      p = p * sc;
+      p.y += mix(-0.18, 0.44, e);
+      p.z += mix(-0.02, 0.52, e);
+      alphaMul = smoothstep(0.02, 0.28, e) * (1.0 - 0.45 * uCeleb);
+      mob = 0.22; // keep letter typography razor-sharp while softly alive!
+    } else if (flag < 2.5) {
+      // Part 2: Wax seal pops & scatters into ruby stardust as ribbon opens
+      float e = uRibbon * uRibbon;
+      p += aVec * e * 1.55;
+      p.y += 0.22 * e;
+      alphaMul = 1.0 - smoothstep(0.05, 0.72, uRibbon);
+    } else if (flag < 3.5) {
+      // Part 3: Corner blossoms & floating petals
+      mob = 1.35;
+    } else if (flag < 4.5) {
+      // Part 4: Celebration 3D floating hearts
+      float c = uCeleb;
+      p = p * c + aVec * (0.35 + 0.65 * c) + vec3(0.0, 0.16 * sin(uT * 1.9 + s * 22.0) * c, 0.0);
+      alphaMul = c;
+    } else if (flag < 5.5) {
+      // Part 5: Hinged Top Flap rotates smoothly 0 -> 180 deg around y = 0.52!
+      float hingeY = 0.52;
+      float hingeZ = 0.14;
+      float ang = uFlap * 3.08; // ~176 deg full open
+      float dy = p.y - hingeY;
+      float dz = p.z - hingeZ;
+      float ca = cos(ang), sa = sin(ang);
+      p.y = hingeY + dy * ca - dz * sa;
+      p.z = hingeZ + dy * sa + dz * ca;
+      // Settle together with envelope body as letter rises
+      p.y -= 0.62 * uCard;
+      p.z -= 0.52 * uCard;
+      alphaMul = 1.0 - 0.55 * uCard;
+    } else if (flag < 6.5) {
+      // Part 6: Wrapping Satin Ribbon + Bow unties & unfurls outward gracefully!
+      float e = uRibbon;
+      float e2 = e * e;
+      p += aVec * (e2 * 1.45);
+      // Gentle swirling silk flutter as it unties
+      p.y += 0.16 * sin(e * 4.5 + s * 6.0) * e;
+      p.z += 0.25 * e;
+      alphaMul = 1.0 - smoothstep(0.35, 0.98, e);
+    } else if (flag < 7.5) {
+      // Part 7: 3D Pill Button "Yes! ♡"
+      float e = smoothstep(0.35, 1.0, uCard);
+      float sc = (0.2 + 0.8 * e) * uYesScale * (1.0 + 0.07 * uYesHov);
+      p = p * sc;
+      p.y += -0.66 - 0.35 * (1.0 - e);
+      p.z += 0.58 + 0.14 * uYesHov;
+      alphaMul = e * (1.0 - uCeleb);
+      bright = 1.0 + 0.22 * uYesHov;
+      mob = 0.18;
+    } else {
+      // Part 8: 3D Pill Button "No... ♡"
+      float e = smoothstep(0.48, 1.0, uCard);
+      float sc = (0.2 + 0.8 * e) * (1.0 + 0.05 * uNoHov);
+      p = p * sc;
+      p.x += uNoOff.x;
+      p.y += -1.16 + uNoOff.y - 0.35 * (1.0 - e);
+      p.z += 0.58 + 0.12 * uNoHov;
+      alphaMul = e * (1.0 - uCeleb);
+      bright = 1.0 + 0.16 * uNoHov;
+      mob = 0.18;
+    }
+  }
+
+  // Living breathing wobble + sparkle shimmer matching lilies.html
+  p += (0.018 * mob) * flow(p, uT);
+  p += (0.0045 * mob) * flow(p * 3.5 + 4.0, uT * 1.7);
+  p += (0.0018 * mob) * vec3(sin(uT * 2.2 + s * 88.0), cos(uT * 2.7 + s * 68.0), sin(uT * 1.6 + s * 48.0));
+
+  // Immersive 3D spiral rose-stardust portal warp into lilies.html!
+  if (uWarp > 0.001) {
+    float w2 = uWarp * uWarp;
+    float spin = w2 * (2.6 + 2.4 * s) + uWarp * 0.45 * length(p.xy);
+    float cs = cos(spin), sn = sin(spin);
+    p.xy = mat2(cs, -sn, sn, cs) * p.xy;
+    // Expand radially & rush forward through the camera lens like blooming stardust!
+    vec2 radial = p.xy / max(0.18, length(p.xy));
+    p.xy += radial * (w2 * (1.15 + 1.65 * s));
+    p.z += w2 * (2.8 + 2.6 * s);
+    bright += 0.55 * sin(uWarp * 3.14159);
+    alphaMul *= (1.0 - smoothstep(0.30, 0.98, uWarp));
+  }
+
+  float tip = (uMode > 1.5) ? flag : 0.0;
+  if (tip > 0.5) {
+    vec3 hv = aVec * uHair * (0.78 + 0.38 * sin(uT * 1.4 + s * 40.0));
+    p += hv;
+  }
+
+  vec3 q = uR * p;
+  float w = max(0.35, 6.9 - q.z);
+  gl_Position = vec4(q.x * uF / uAsp, (q.y + 0.10) * uF, (-q.z * 0.11 - uBias) * w, w);
+  gl_PointSize = (alphaMul < 0.02 || q.z > 6.3) ? 0.0 : (uPs * 6.9 / w);
+  vC = vec4(min(vec3(1.0), aCol * bright * (0.35 + 0.65 * alphaMul)) * ((uMode < 0.5) ? alphaMul : 1.0), uAlpha * alphaMul * (1.0 - 0.42 * tip));
+}`;
+
+const FS = `
+precision mediump float;
+uniform float uRound;
+varying vec4 vC;
+void main(){
+  if (uRound > 0.5) {
+    vec2 d = gl_PointCoord - 0.5;
+    if (dot(d, d) > 0.27) discard;
+  }
+  gl_FragColor = vC;
+}`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+
+const prog = gl.createProgram();
+gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+const loc = {};
+for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
+const U = {};
+for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uMode', 'uRound', 'uRibbon', 'uFlap', 'uCard', 'uCeleb', 'uWarp', 'uYesHov', 'uNoHov', 'uYesScale', 'uNoOff']) {
+  U[n] = gl.getUniformLocation(prog, n);
+}
+
+function makeBuf(arr) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+  return { b, n: arr.length / 11 };
+}
+
+function bind(o) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, o.b);
+  const S = 44;
+  if (loc.aPos >= 0) { gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, S, 0); }
+  if (loc.aCol >= 0) { gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, S, 12); }
+  if (loc.aVec >= 0) { gl.enableVertexAttribArray(loc.aVec); gl.vertexAttribPointer(loc.aVec, 3, gl.FLOAT, false, S, 24); }
+  if (loc.aSF >= 0)  { gl.enableVertexAttribArray(loc.aSF);  gl.vertexAttribPointer(loc.aSF,  2, gl.FLOAT, false, S, 36); }
+}
+
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  gl.viewport(0, 0, cv.width, cv.height);
+}
+addEventListener('resize', resize);
+resize();
+
+// ============================================================================
+// INTERACTIVE 3D STATE MACHINE & 3D BUTTON PROJECTION HIT-TESTING
+// ============================================================================
+const captionBottom = document.getElementById('captionBottom');
+const reactionToast = document.getElementById('reactionToast');
+const celebBar = document.getElementById('celebBar');
+const celebLink = document.getElementById('celebLink');
+const warpCurtain = document.getElementById('warpCurtain');
+
+let state = 'closed'; // 'closed' -> 'opening' -> 'open' -> 'accepted' -> 'warping'
+let openClock = 0, warpClock = 0, warpNavigated = false, autoWarpTimer = null;
+let uRibbon = 0, uFlap = 0, uCard = 0, uCeleb = 0, celebTarget = 0, uWarp = 0;
+
+function triggerBouquetWarp() {
+  if (state === 'warping') return;
+  if (autoWarpTimer) { clearTimeout(autoWarpTimer); autoWarpTimer = null; }
+  state = 'warping';
+  warpClock = 0;
+  celebBar.classList.add('warping');
+  cv.style.cursor = 'default';
+}
+
+if (celebLink) {
+  celebLink.addEventListener('click', e => {
+    e.preventDefault();
+    triggerBouquetWarp();
+  });
+}
+let yesHov = 0, noHov = 0, yesHovT = 0, noHovT = 0;
+let yesScale = 1.0, yesScaleT = 1.0;
+let noOffX = 0, noOffY = 0, noOffTX = 0, noOffTY = 0;
+let noClicks = 0;
+
+const noReplies = [
+  'Are you sure? Pretty please? ♡',
+  'I even made a lily bouquet for you... ♡',
+  'Catch me if you can... or just click Yes ♡',
+  'Hint: the burgundy button is much nicer ♡',
+];
+const noDodgeSpots = [
+  [0.72, 0.14], [-0.74, 0.10], [0.68, -0.18], [-0.66, -0.20], [0.0, -0.26]
+];
+
+const mouse = { x: 0, y: 0, tx: 0, ty: 0, ndcX: 0, ndcY: 0 };
+let curR = [1, 0, 0, 0, 1, 0, 0, 0, 1], curF = 3.0, curAsp = 1.0;
+
+// Project any 3D world point through the exact same camera math as the vertex shader
+function project3D(p) {
+  const qx = curR[0] * p[0] + curR[3] * p[1] + curR[6] * p[2];
+  const qy = curR[1] * p[0] + curR[4] * p[1] + curR[7] * p[2];
+  const qz = curR[2] * p[0] + curR[5] * p[1] + curR[8] * p[2];
+  const w = 6.9 - qz;
+  return [(qx * curF / curAsp) / w, ((qy + 0.10) * curF) / w];
+}
+
+function hitTest3DButtons(ndcX, ndcY) {
+  if (uCard < 0.72 || state === 'accepted') return null;
+  const check = (cx, cy, cz, hw, hh) => {
+    const c = project3D([cx, cy, cz]);
+    const r = project3D([cx + hw, cy + hh, cz]);
+    const dx = Math.abs(ndcX - c[0]), dy = Math.abs(ndcY - c[1]);
+    return dx <= Math.abs(r[0] - c[0]) * 1.08 && dy <= Math.abs(r[1] - c[1]) * 1.25;
+  };
+  if (check(0, -0.66, 0.58, 0.76 * yesScale, 0.22 * yesScale)) return 'yes';
+  if (check(noOffX, -1.16 + noOffY, 0.58, 0.76, 0.22)) return 'no';
+  return null;
+}
+
+addEventListener('pointermove', e => {
+  mouse.tx = e.clientX / W * 2 - 1;
+  mouse.ty = e.clientY / H * 2 - 1;
+  mouse.ndcX = mouse.tx;
+  mouse.ndcY = -(e.clientY / H * 2 - 1);
+  const hit = hitTest3DButtons(mouse.ndcX, mouse.ndcY);
+  yesHovT = hit === 'yes' ? 1 : 0;
+  noHovT = hit === 'no' ? 1 : 0;
+  cv.style.cursor = (state === 'closed' || hit) ? 'pointer' : 'default';
+});
+
+cv.addEventListener('click', e => {
+  const ndcX = e.clientX / W * 2 - 1;
+  const ndcY = -(e.clientY / H * 2 - 1);
+
+  if (state === 'closed') {
+    state = 'opening';
+    openClock = 0;
+    captionBottom.classList.add('hidden');
+    return;
+  }
+
+  const hit = hitTest3DButtons(ndcX, ndcY);
+  if (hit === 'yes') {
+    state = 'accepted';
+    celebTarget = 1;
+    reactionToast.classList.remove('show');
+    setTimeout(() => {
+      if (state === 'accepted') celebBar.classList.add('show');
+    }, 380);
+    // Automatically flow into the immersive 3D bouquet portal after the celebration beat
+    autoWarpTimer = setTimeout(triggerBouquetWarp, 2400);
+  } else if (hit === 'no') {
+    const spot = noDodgeSpots[noClicks % noDodgeSpots.length];
+    noOffTX = spot[0];
+    noOffTY = spot[1];
+    yesScaleT = Math.min(1.22, 1.0 + (noClicks + 1) * 0.055);
+    reactionToast.textContent = noReplies[noClicks % noReplies.length];
+    reactionToast.classList.add('show');
+    noClicks++;
+  }
+});
+
+// Start after fonts load (with 350ms safety timeout so it never hangs offline)
+let B = null;
+function start() {
+  buildScene();
+  B = { pts: makeBuf(PTS), hair: makeBuf(HAIR), conn: makeBuf(CONN) };
+
+  let t = 0, last = performance.now();
+  function frameLoop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    t += dt;
+
+    // Choreographed 3-stage opening: Ribbon Unties -> Flap Swings Open -> 3D Letter & 3D Buttons Emerge!
+    if (state === 'opening' || state === 'open' || state === 'accepted' || state === 'warping') {
+      openClock += dt;
+      uRibbon = smooth(0.0, 0.95, openClock);
+      uFlap   = smooth(0.55, 1.45, openClock);
+      uCard   = smooth(1.15, 2.25, openClock);
+      if (openClock > 2.3 && state === 'opening') state = 'open';
+    }
+    if (state === 'warping') {
+      warpClock += dt;
+      uWarp = smooth(0.0, 1.55, warpClock);
+      if (warpClock >= 0.72 && warpCurtain && !warpCurtain.classList.contains('show')) {
+        warpCurtain.classList.add('show');
+      }
+      if (warpClock >= 1.82 && !warpNavigated) {
+        warpNavigated = true;
+        window.location.href = './lilies.html?from=envelope';
+      }
+    }
+
+    uCeleb   += (celebTarget - uCeleb) * 0.045;
+    yesHov   += (yesHovT - yesHov) * 0.14;
+    noHov    += (noHovT - noHov) * 0.14;
+    yesScale += (yesScaleT - yesScale) * 0.10;
+    noOffX   += (noOffTX - noOffX) * 0.12;
+    noOffY   += (noOffTY - noOffY) * 0.12;
+
+    mouse.x += (mouse.tx - mouse.x) * 0.05;
+    mouse.y += (mouse.ty - mouse.y) * 0.05;
+
+    const ay = Math.sin(t * 0.24) * 0.065 + mouse.x * 0.18 * (1 - uWarp) + uWarp * 0.35;
+    const ax = Math.sin(t * 0.18 + 1.0) * 0.03 + mouse.y * 0.10 * (1 - uWarp);
+    const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+    curR = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+    curAsp = cv.width / cv.height;
+    curF = Math.min(6.9 / 2.25, 6.9 * curAsp / 1.98) * (1.0 + 0.68 * uWarp * uWarp);
+
+    gl.depthMask(true);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+
+    gl.uniformMatrix3fv(U.uR, false, curR);
+    gl.uniform1f(U.uT, t);
+    gl.uniform1f(U.uAsp, curAsp);
+    gl.uniform1f(U.uF, curF);
+    gl.uniform1f(U.uPs, Math.max(2.1, Math.min(cv.height, cv.width * 1.1) / 860 * 3.15));
+    gl.uniform1f(U.uHair, 1.0 + 0.35 * Math.sin(t * 0.55));
+    gl.uniform1f(U.uRibbon, uRibbon);
+    gl.uniform1f(U.uFlap, uFlap);
+    gl.uniform1f(U.uCard, uCard);
+    gl.uniform1f(U.uCeleb, uCeleb);
+    gl.uniform1f(U.uWarp, uWarp);
+    gl.uniform1f(U.uYesHov, yesHov);
+    gl.uniform1f(U.uNoHov, noHov);
+    gl.uniform1f(U.uYesScale, yesScale);
+    gl.uniform2f(U.uNoOff, noOffX, noOffY);
+
+    // Pass 1: 3D Envelope, Ribbon, Flap, Letter, 3D Yes/No Buttons & Blossoms
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.uniform1f(U.uMode, 0.0);
+    gl.uniform1f(U.uRound, 1.0);
+    gl.uniform1f(U.uAlpha, 1.0);
+    gl.uniform1f(U.uBias, 0.0);
+    bind(B.pts);
+    gl.drawArrays(gl.POINTS, 0, B.pts.n);
+
+    // Pass 2: Subtle silk connection threads
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.uniform1f(U.uMode, 1.0);
+    gl.uniform1f(U.uRound, 0.0);
+    gl.uniform1f(U.uAlpha, 0.15 * (1.0 - 0.6 * uCard));
+    bind(B.conn);
+    gl.drawArrays(gl.LINES, 0, B.conn.n);
+
+    // Pass 3: Luminous blush-white blossom hairlines
+    gl.uniform1f(U.uMode, 2.0);
+    gl.uniform1f(U.uRound, 0.0);
+    gl.uniform1f(U.uAlpha, 0.70);
+    gl.uniform1f(U.uBias, 0.005);
+    bind(B.hair);
+    gl.drawArrays(gl.LINES, 0, B.hair.n);
+
+    requestAnimationFrame(frameLoop);
+  }
+  requestAnimationFrame(frameLoop);
+}
+
+if (document.fonts && document.fonts.ready) {
+  let started = false;
+  const go = () => { if (!started) { started = true; start(); } };
+  document.fonts.ready.then(go);
+  setTimeout(go, 350);
+} else {
+  start();
+}
+</script>
+</body>
+</html>

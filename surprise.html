@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>A Little Surprise ♡ — 3D Point-Lines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500;1,600;1,700&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    user-select: none;
+    font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
+    color: #fff3f6;
+  }
+  canvas#gl {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+  canvas#gl:active { cursor: grabbing; }
+  canvas#gl.hot { cursor: pointer; }
+
+  .intro-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: #000;
+    opacity: 1;
+    pointer-events: none;
+    transition: opacity 0.95s cubic-bezier(.4,0,.2,1);
+  }
+  .intro-veil.fade { opacity: 0; }
+
+  /* Top romantic stage heading */
+  .stage-head {
+    position: fixed;
+    top: clamp(22px, 5vh, 52px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 12;
+    text-align: center;
+    width: min(580px, 92vw);
+    pointer-events: none;
+    transition: opacity 0.65s ease, transform 0.65s cubic-bezier(.22,1,.36,1);
+  }
+  .stage-head.hide {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-14px);
+  }
+  .stage-title {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: clamp(32px, 6.2vw, 52px);
+    line-height: 1.12;
+    color: #fff6f8;
+    text-shadow: 0 3px 24px rgba(215, 62, 110, 0.72), 0 0 42px rgba(255, 168, 198, 0.35);
+  }
+  .stage-sub {
+    margin-top: 8px;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: clamp(18px, 3.4vw, 24px);
+    color: #fddce7;
+    text-shadow: 0 2px 16px rgba(175, 42, 82, 0.65);
+  }
+  .stage-divider {
+    margin: 10px auto 0;
+    width: 170px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #ffdbe6;
+    font-size: 14px;
+    opacity: 0.88;
+  }
+  .stage-divider::before, .stage-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 214, 228, 0.85), transparent);
+  }
+
+  /* Stage 2: Make a Wish gentle prompt button */
+  .wish-bar {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(28px, 6.5vh, 64px);
+    transform: translateX(-50%) translateY(16px);
+    z-index: 14;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.65s ease, transform 0.65s cubic-bezier(.22,1,.36,1);
+  }
+  .wish-bar.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+  .pill-cta {
+    border: 1.5px solid rgba(255, 216, 228, 0.55);
+    background: linear-gradient(135deg, rgba(180, 48, 90, 0.88), rgba(124, 24, 56, 0.92));
+    color: #fff8fa;
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: 0.35px;
+    padding: 12px 26px;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 12px 32px rgba(180, 38, 82, 0.52), inset 0 1px 0 rgba(255, 232, 240, 0.35);
+    backdrop-filter: blur(10px);
+    transition: transform 0.22s cubic-bezier(.34,1.56,.64,1), box-shadow 0.22s ease;
+  }
+  .pill-cta:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 16px 38px rgba(212, 48, 98, 0.66); }
+
+  /* Stage 3: Blow the Candles Frosted Pill + Waveform + Mic/Hold Button (matching reference!) */
+  .blow-panel {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(20px, 4.5vh, 46px);
+    transform: translateX(-50%) translateY(24px);
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: min(440px, 92vw);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease, transform 0.65s cubic-bezier(.22,1,.36,1);
+  }
+  .blow-panel.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+  .blow-card {
+    width: 100%;
+    padding: 13px 20px;
+    border-radius: 22px;
+    background: linear-gradient(160deg, rgba(84, 34, 52, 0.72), rgba(42, 14, 26, 0.80));
+    border: 1.5px solid rgba(255, 214, 228, 0.44);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 28px rgba(226, 86, 130, 0.28);
+    backdrop-filter: blur(14px);
+    text-align: center;
+  }
+  .blow-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: clamp(17px, 3.8vw, 20px);
+    font-weight: 700;
+    color: #fff6f8;
+  }
+  .blow-sub {
+    margin-top: 4px;
+    font-size: 12.6px;
+    font-weight: 600;
+    color: rgba(253, 214, 226, 0.86);
+  }
+  .blow-progress {
+    margin-top: 9px;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+  .candle-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ffd166;
+    box-shadow: 0 0 10px rgba(255, 198, 72, 0.9);
+    transition: all 0.35s ease;
+  }
+  .candle-dot.out {
+    background: rgba(255, 220, 232, 0.22);
+    box-shadow: none;
+    transform: scale(0.75);
+  }
+
+  .mic-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+  }
+  .wave-bars {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 44px;
+  }
+  .wave-bar {
+    width: 3px;
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffe2ec, #e45b88);
+    opacity: 0.72;
+    transition: height 0.08s ease;
+  }
+  .mic-btn {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    border: 2.5px solid #ffe0ea;
+    background: radial-gradient(circle at 35% 30%, #c83e6a, #7d1738);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 0 26px rgba(235, 84, 134, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    transition: transform 0.16s ease, box-shadow 0.2s ease;
+    touch-action: none;
+  }
+  .mic-btn:hover { transform: scale(1.06); }
+  .mic-btn.blowing {
+    transform: scale(0.94);
+    box-shadow: 0 0 42px rgba(255, 128, 172, 0.95), 0 0 70px rgba(235, 72, 124, 0.55);
+  }
+  .mic-toggle {
+    border: 1px solid rgba(255, 210, 224, 0.32);
+    background: rgba(34, 12, 22, 0.68);
+    color: #fdd8e4;
+    font-family: inherit;
+    font-size: 11.8px;
+    font-weight: 700;
+    padding: 6px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: background 0.2s ease;
+  }
+  .mic-toggle:hover { background: rgba(164, 42, 82, 0.45); }
+  .mic-toggle.on {
+    border-color: #ff9ec0;
+    background: rgba(186, 46, 92, 0.58);
+    color: #fff;
+  }
+
+  /* Stage 5: Subtle non-interactive hint + bouquet link after 3D letter rises */
+  .gift-hint {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(22px, 5vh, 46px);
+    transform: translateX(-50%) translateY(14px);
+    z-index: 16;
+    font-size: clamp(12.5px, 2.8vw, 14px);
+    font-weight: 600;
+    letter-spacing: 0.55px;
+    color: rgba(254, 214, 228, 0.88);
+    text-shadow: 0 2px 16px rgba(190, 42, 86, 0.72);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .gift-hint.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    animation: hintPulse 2.4s ease-in-out infinite;
+  }
+  @keyframes hintPulse {
+    0%, 100% { opacity: 0.62; }
+    50% { opacity: 1; }
+  }
+  .gift-bar {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(18px, 4vh, 40px);
+    transform: translateX(-50%) translateY(18px);
+    z-index: 16;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.65s ease, transform 0.65s cubic-bezier(.22,1,.36,1);
+  }
+  .gift-bar.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+  .gift-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 11px 22px;
+    border-radius: 999px;
+    text-decoration: none;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    border: 1.5px solid rgba(255, 216, 228, 0.45);
+    color: #fff8fa;
+    background: rgba(44, 14, 26, 0.78);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 26px rgba(150, 28, 68, 0.45);
+    transition: transform 0.22s cubic-bezier(.34,1.56,.64,1);
+  }
+  .gift-link:hover { transform: translateY(-2px) scale(1.03); }
+</style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <div class="intro-veil" id="introVeil"></div>
+
+  <!-- Top Stage Heading -->
+  <header class="stage-head" id="stageHead">
+    <h1 class="stage-title" id="stageTitle">A Little Surprise ♡</h1>
+    <p class="stage-sub" id="stageSub">I have a little something for you...</p>
+    <div class="stage-divider" aria-hidden="true">♡</div>
+  </header>
+
+  <!-- Stage 2: Make a Wish -->
+  <div class="wish-bar" id="wishBar">
+    <button class="pill-cta" id="btnWishDone" type="button">Aku sudah berdoa ♡</button>
+  </div>
+
+  <!-- Stage 3: Blow the Candles -->
+  <div class="blow-panel" id="blowPanel">
+    <div class="blow-card">
+      <div class="blow-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/>
+        </svg>
+        <span>Tiup lilinnya! ♡</span>
+      </div>
+      <p class="blow-sub" id="blowHint">Hembuskan ke mikrofon atau klik & tahan tombol di bawah...</p>
+      <div class="blow-progress" id="candleDots">
+        <span class="candle-dot"></span><span class="candle-dot"></span><span class="candle-dot"></span><span class="candle-dot"></span><span class="candle-dot"></span>
+      </div>
+    </div>
+
+    <div class="mic-row">
+      <div class="wave-bars" id="waveLeft"></div>
+      <button class="mic-btn" id="blowBtn" type="button" aria-label="Tahan untuk meniup lilin">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="23"/>
+          <line x1="8" y1="23" x2="16" y2="23"/>
+        </svg>
+      </button>
+      <div class="wave-bars" id="waveRight"></div>
+    </div>
+    <button class="mic-toggle" id="micToggle" type="button">Aktifkan Mikrofon untuk Meniup 🎙️</button>
+  </div>
+
+  <!-- Stage 5: Tap 3D Gift Box hint + minimal Bouquet link after 3D letter emerges -->
+  <div class="gift-hint" id="giftHint">Tap kotak hadiah 3D di sebelah kue untuk membukanya ♡</div>
+  <div class="gift-bar" id="giftBar">
+    <a class="gift-link" href="./lilies.html">Lihat Bouquet Lily ♡</a>
+  </div>
+
+<script>
+'use strict';
+
+const TAU = Math.PI * 2;
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+if (!gl) throw new Error('WebGL unavailable');
+
+let _s = 20261219;
+function rand() { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; }
+const rnd = (a, b) => a + rand() * (b - a);
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const mix = (a, b, t) => a + (b - a) * t;
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+const LIGHT1 = norm([-0.32, 0.58, 0.74]);
+const LIGHT2 = norm([0.54, 0.28, 0.80]);
+const VIEW = [0, 0, 1];
+
+// Part flags in aSF.y for PTS:
+// 0.0..0.95  = normal static/breeze objects (cake, table, lanterns, lilies, gift box base)
+// 10.0..14.0 = 5 individual 3D candle flames (candle index 0..4)
+// 20.0..24.0 = 5 individual 3D rising smoke wisps (candle index 0..4)
+// 30.0       = Magic Moment twinkling stars & golden fireflies (ignites in Stage 4!)
+// 40.0       = 3D Gift Box Lid + Top Ribbon Bow (opens in Stage 5!)
+// 41.0       = Rising 3D Love Letter + Mini Lily inside Gift Box (emerges in Stage 5!)
+const PTS = [], HAIR = [], CONN = [];
+const surfSamples = [];
+function put(arr, p, c, v, seed, flag) {
+  arr.push(p[0], p[1], p[2], clamp(c[0], 0, 1), clamp(c[1], 0, 1), clamp(c[2], 0, 1), v[0], v[1], v[2], seed, flag);
+}
+
+function frame(center, axis, upHint = [0, 1, 0]) {
+  const Z = norm(axis);
+  let X = cross(upHint, Z);
+  if (Math.hypot(X[0], X[1], X[2]) < 1e-3) X = cross([1, 0, 0], Z);
+  X = norm(X);
+  const Y = cross(Z, X);
+  return {
+    pt: p => [
+      center[0] + X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2],
+      center[1] + X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2],
+      center[2] + X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2],
+    ],
+    dir: p => [
+      X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2],
+      X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2],
+      X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2],
+    ],
+  };
+}
+
+function shade(n, baseCol, specAmt = 0.12, specPow = 18, amb = 0.38, grain = 0.08) {
+  const d1 = Math.max(0, dot3(n, LIGHT1));
+  const d2 = Math.max(0, dot3(n, LIGHT2));
+  const back = Math.max(0, -n[2]) * 0.16;
+  const rim = Math.pow(1 - Math.abs(n[2]), 2.2) * 0.15;
+  let sh = (amb + 0.62 * d1 + 0.24 * d2 + back + rim) * (1 - grain * 0.5 + grain * rand());
+  let sp = 0;
+  if (specAmt > 0 && d1 > 0) {
+    const h = norm([LIGHT1[0] + VIEW[0], LIGHT1[1] + VIEW[1], LIGHT1[2] + VIEW[2]]);
+    sp = Math.pow(Math.max(0, dot3(n, h)), specPow) * specAmt;
+  }
+  return [baseCol[0] * sh + sp, baseCol[1] * sh + sp * 0.92, baseCol[2] * sh + sp * 0.94];
+}
+
+const C = {
+  crimson: [0.84, 0.04, 0.24],
+  magenta: [0.96, 0.17, 0.44],
+  pale: [1.0, 0.92, 0.95],
+  deep: [0.34, 0.006, 0.09],
+  midDark: [0.56, 0.02, 0.16],
+  nectar: [0.88, 0.90, 0.16],
+  nectarGreen: [0.64, 0.78, 0.14],
+};
+
+// ============================================================================
+// 1. 3D STARGAZER LILY (Signature Point-Lines Accent)
+// ============================================================================
+function addStargazerLily(center, axis, L, baseAz, nPts = 2200, nHair = 170, flag = 0.08) {
+  const fr = frame(center, axis);
+  for (let k = 0; k < 2; k++) {
+    for (let i = 0; i < 3; i++) {
+      const az = baseAz + i * TAU / 3 + (k ? TAU / 6 : 0) + rnd(-0.08, 0.08);
+      const ca = Math.cos(az), sa = Math.sin(az);
+      const pL = L * rnd(0.94, 1.05), pW = L * (k ? 0.23 : 0.185);
+      const pos = (u, v) => {
+        const w = pW * Math.pow(Math.sin(Math.PI * Math.pow(clamp(u, 0, 1), 0.76)), 0.70);
+        const ph = 0.92 + 0.78 * u + 1.05 * u * u * u;
+        const rr = pL * (0.04 + 0.86 * u * Math.sin(Math.min(1.5, ph * 0.72)));
+        const zz = pL * (0.52 * u * Math.cos(ph * 0.48) - 0.14 * u * u * u) - w * 0.24 * v * v;
+        return [ca * rr - sa * (v * w), sa * rr + ca * (v * w), zz];
+      };
+      const cnt = k ? nPts : (nPts * 0.85) | 0;
+      for (let m = 0; m < cnt; m++) {
+        const u = Math.pow(rand(), 0.82), v = rnd(-1, 1), av = Math.abs(v);
+        const W = fr.pt(pos(u, v));
+        const N = fr.dir(norm([ca * 0.22 - sa * 0.25 * v, sa * 0.22 + ca * 0.25 * v, 0.94]));
+        let col = mix3(C.crimson, C.magenta, smooth(0.22, 0.80, av));
+        col = mix3(col, C.pale, Math.max(smooth(0.76, 0.99, av), smooth(0.85, 1.0, u) * 0.74));
+        const nect = (1 - smooth(0.10, 0.46, u)) * (1 - smooth(0.06, 0.26, av));
+        col = mix3(col, mix3(C.nectarGreen, C.nectar, smooth(0.05, 0.35, u)), nect);
+        if (av < 0.75 && u < 0.75 && rand() < 0.045) col = mix3(col, C.deep, 0.88);
+        put(PTS, W, shade(N, col, 0.10, 16, 0.40, 0.10), [0, 0, 0], rand(), flag);
+        if (flag < 1.0 && m % 50 === 0) surfSamples.push(W);
+      }
+      if (flag < 1.0) {
+        for (let m = 0; m < nHair; m++) {
+          const u = 0.08 + 0.92 * Math.pow(rand(), 0.82), v = rand() < 0.5 ? -1 : 1;
+          const P = pos(u, v), Q = pos(Math.min(1.0, u + 0.04), v * 1.25);
+          let d = norm([Q[0] - P[0] + rnd(-0.4, 0.4), Q[1] - P[1] + rnd(-0.4, 0.4), Q[2] - P[2] + rnd(-0.3, 0.5)]);
+          const len = pL * rnd(0.036, 0.092);
+          const W = fr.pt(P), V = fr.dir(d).map(x => x * len);
+          const s = rand();
+          put(HAIR, W, [0.98, 0.86, 0.91], V, s, 0);
+          put(HAIR, W, [1.0, 0.98, 0.99], V, s, 1);
+        }
+      }
+    }
+  }
+}
+
+// ============================================================================
+// 2. PINK GINGHAM PICNIC TABLE + WARM 3D LANTERNS
+// ============================================================================
+function addPicnicTable(yTop = -0.68) {
+  const rx = 2.15, rz = 1.18;
+  // Soft rounded pink-and-white gingham tablecloth surface
+  for (let i = 0; i < 22000; i++) {
+    const th = rnd(0, TAU), rr = Math.sqrt(rand());
+    const x = Math.cos(th) * rx * rr, z = Math.sin(th) * rz * rr;
+    const edgeDrop = -0.26 * Math.pow(smooth(0.76, 1.0, rr), 1.8);
+    const wave = 0.018 * Math.sin(x * 5 + z * 4) * smooth(0.5, 1.0, rr);
+    const y = yTop + edgeDrop + wave;
+    const fade = 1.0 - smooth(0.84, 1.0, rr);
+    const gx = Math.floor((x + 4) * 5.2) & 1;
+    const gz = Math.floor((z + 4) * 5.2) & 1;
+    let col = (gx && gz) ? [0.84, 0.36, 0.48] : (gx || gz) ? [0.94, 0.68, 0.75] : [0.98, 0.92, 0.93];
+    // Warm candlelight glow radiating from center cake & lanterns
+    const dCenter = Math.hypot(x, z);
+    const warm = 0.55 + 0.48 * Math.exp(-dCenter * dCenter * 0.42);
+    col = [col[0] * warm * (0.28 + 0.72 * fade), col[1] * warm * (0.26 + 0.74 * fade), col[2] * warm * (0.26 + 0.74 * fade)];
+    put(PTS, [x, y, z], col, [0, 0, 0], rand(), 0.76);
+  }
+}
+
+function addLantern(center, sc = 1.0) {
+  const hx = 0.16 * sc, hy = 0.23 * sc, hz = 0.16 * sc;
+  // Wooden frame pillars & roof
+  for (let i = 0; i < 2400; i++) {
+    const pick = rand();
+    let lx, ly, lz, nl;
+    if (pick < 0.65) {
+      const corner = (rand() * 4) | 0;
+      const sx = (corner & 1) ? 1 : -1, sz = (corner & 2) ? 1 : -1;
+      lx = sx * hx + rnd(-0.018, 0.018) * sc;
+      lz = sz * hz + rnd(-0.018, 0.018) * sc;
+      ly = rnd(-hy, hy);
+      nl = norm([sx, 0, sz]);
+    } else {
+      const top = rand() < 0.55 ? 1 : -1;
+      lx = rnd(-hx * 1.08, hx * 1.08);
+      lz = rnd(-hz * 1.08, hz * 1.08);
+      ly = top * hy + (top > 0 ? 0.04 * sc * (1 - Math.max(Math.abs(lx) / hx, Math.abs(lz) / hz)) : 0);
+      nl = [0, top, 0];
+    }
+    put(PTS, [center[0] + lx, center[1] + ly, center[2] + lz], shade(nl, [0.30, 0.17, 0.11], 0.16, 16, 0.42, 0.08), [0, 0, 0], rand(), 0.74);
+  }
+  // Glowing golden candle inside lantern
+  for (let i = 0; i < 1600; i++) {
+    const th = rnd(0, TAU), rr = Math.pow(rand(), 0.58) * 0.11 * sc, ly = rnd(-0.10, 0.11) * sc;
+    const col = mix3([1.0, 0.56, 0.12], [1.0, 0.96, 0.74], 1 - rr / (0.11 * sc));
+    put(PTS, [center[0] + Math.cos(th) * rr, center[1] + ly, center[2] + Math.sin(th) * rr], col, [0, 0, 0], rand(), 0.15);
+  }
+}
+
+// ============================================================================
+// 3. SCULPTED 3D STRAWBERRY SHORTCAKE + 5 INDEPENDENT CANDLES & SMOKE
+// ============================================================================
+const CANDLE_POS = [
+  [-0.30, 0.02, -0.05],
+  [-0.15, 0.02,  0.05],
+  [ 0.00, 0.06,  0.00],
+  [ 0.15, 0.02,  0.05],
+  [ 0.30, 0.02, -0.05],
+];
+
+function addBirthdayCake3D(center) {
+  const cx = center[0], cy = center[1], cz = center[2];
+  const R = 0.68, H = 0.46;
+
+  // A. Porcelain Cake Plate
+  for (let i = 0; i < 6500; i++) {
+    const th = rnd(0, TAU), rr = Math.sqrt(rand()) * (R * 1.24);
+    const rim = smooth(R * 0.96, R * 1.24, rr) * 0.045;
+    const W = [cx + Math.cos(th) * rr, cy - 0.025 + rim, cz + Math.sin(th) * rr];
+    const col = shade(norm([Math.cos(th) * 0.18, 0.96, Math.sin(th) * 0.18]), [0.96, 0.91, 0.92], 0.28, 24, 0.46, 0.05);
+    put(PTS, W, col, [0, 0, 0], rand(), 0.76);
+  }
+
+  // B. Fluffy Cream-Frosted Cake Body + Sliced Strawberries Around the Side!
+  for (let i = 0; i < 34000; i++) {
+    const th = rnd(0, TAU), h = rand();
+    const lx = Math.cos(th) * R, lz = Math.sin(th) * R, ly = h * H;
+    // 14 sliced strawberry halves ringing the cake side (just like the reference!)
+    const seg = ((th / TAU) * 14) % 1;
+    const sx = (seg - 0.5) * 2.1; // -1..1 across slice width
+    const sy = (h - 0.44) / 0.38; // -1..1 vertically
+    // Strawberry heart-like tapered slice mask
+    const wEnv = 0.85 * (1 - 0.38 * sy) * Math.sqrt(Math.max(0, 1 - sy * sy));
+    const inSlice = sy > -0.92 && sy < 0.92 && Math.abs(sx) < wEnv;
+    const isOuterRed = inSlice && (Math.abs(sx) > wEnv * 0.68 || sy < -0.58);
+    const isCoreWhite = inSlice && Math.abs(sx) < wEnv * 0.28 && sy > -0.35 && sy < 0.52;
+
+    let col, radPush = 0;
+    if (inSlice) {
+      radPush = 0.016;
+      if (isCoreWhite) col = [1.0, 0.92, 0.90];
+      else if (isOuterRed) col = [0.84, 0.08, 0.14];
+      else col = mix3([0.96, 0.42, 0.46], [0.88, 0.14, 0.20], Math.abs(sx) / (wEnv || 1));
+    } else if (h < 0.12) {
+      col = [0.94, 0.80, 0.62]; // golden sponge biscuit crumb at base
+    } else {
+      col = mix3([0.96, 0.89, 0.84], [1.0, 0.97, 0.95], 0.4 + 0.5 * h); // silky vanilla cream
+    }
+    const W = [cx + Math.cos(th) * (R + radPush), cy + ly, cz + Math.sin(th) * (R + radPush)];
+    const N = norm([Math.cos(th), 0.12, Math.sin(th)]);
+    put(PTS, W, shade(N, col, inSlice ? 0.24 : 0.10, 20, 0.44, 0.06), [0, 0, 0], rand(), 0.74);
+  }
+
+  // C. Creamy Top Surface + Piped Scalloped Whipped Cream Frosting Rim
+  for (let i = 0; i < 14000; i++) {
+    const th = rnd(0, TAU), rr = Math.sqrt(rand()) * R;
+    const W = [cx + Math.cos(th) * rr, cy + H + 0.01 * (1 - rr / R), cz + Math.sin(th) * rr];
+    const col = shade([0, 1, 0.15], mix3([0.97, 0.90, 0.86], [1.0, 0.98, 0.96], 0.5 + 0.4 * rand()), 0.12, 16, 0.48, 0.05);
+    put(PTS, W, col, [0, 0, 0], rand(), 0.74);
+  }
+  // 20 piped cream dollops around top rim
+  for (let d = 0; d < 20; d++) {
+    const a = (d / 20) * TAU;
+    const dx = cx + Math.cos(a) * (R * 0.94), dz = cz + Math.sin(a) * (R * 0.94);
+    for (let i = 0; i < 240; i++) {
+      const th = rnd(0, TAU), cy2 = rnd(-0.6, 1), sr = Math.sqrt(Math.max(0, 1 - cy2 * cy2));
+      const rDol = 0.072 * (1 - 0.35 * Math.max(0, cy2));
+      const W = [dx + Math.cos(th) * sr * rDol, cy + H + 0.04 + cy2 * 0.065, dz + Math.sin(th) * sr * rDol];
+      put(PTS, W, shade(norm([Math.cos(th) * sr, cy2 + 0.3, Math.sin(th) * sr]), [1.0, 0.95, 0.92], 0.14, 16, 0.48, 0.05), [0, 0, 0], rand(), 0.74);
+    }
+  }
+
+  // D. Whole Glossy Red Strawberries on Top of the Cake
+  const berrySpots = [
+    [-0.36, 0.22], [-0.22, -0.26], [0.22, -0.24], [0.36, 0.18], [0.02, 0.32], [0.06, -0.32],
+    [-0.42, -0.06], [0.42, -0.08]
+  ];
+  for (const [bx, bz] of berrySpots) {
+    for (let i = 0; i < 620; i++) {
+      const th = rnd(0, TAU), u = rand(); // 0 bottom -> 1 pointy tip
+      const rad = 0.092 * Math.sin(Math.PI * Math.pow(u, 0.65)) * (1 - 0.25 * u);
+      const lx = Math.cos(th) * rad, lz = Math.sin(th) * rad, ly = u * 0.16;
+      const isSeed = rand() < 0.04;
+      const base = isSeed ? [0.98, 0.88, 0.42] : mix3([0.62, 0.02, 0.06], [0.96, 0.12, 0.16], 0.3 + 0.7 * u);
+      const W = [cx + bx + lx, cy + H + 0.02 + ly, cz + bz + lz];
+      put(PTS, W, shade(norm([Math.cos(th), 0.35, Math.sin(th)]), base, 0.42, 30, 0.36, 0.06), [0, 0, 0], rand(), 0.72);
+    }
+  }
+
+  // E. Signature 3D Stargazer Lily resting right on top of the cake!
+  addStargazerLily([cx - 0.14, cy + H + 0.11, cz + 0.20], [-0.22, 0.56, 0.80], 0.34, 0.55, 1600, 140, 0.10);
+
+  // F. 5 Tall Birthday Candles + Independent 3D Flames (10..14) + Rising Smoke Wisps (20..24)
+  for (let c = 0; c < CANDLE_POS.length; c++) {
+    const [ox, oy, oz] = CANDLE_POS[c];
+    const cH = (c === 2) ? 0.38 : (c === 1 || c === 3) ? 0.33 : 0.29;
+    const cR = 0.026;
+    const baseY = cy + H + 0.02 + oy;
+
+    // Candle wax stick with delicate rose-cream spiral stripes
+    for (let i = 0; i < 750; i++) {
+      const th = rnd(0, TAU), h = rand();
+      const stripe = Math.sin(th * 2 + h * 16) > 0.35;
+      const col = stripe ? [0.96, 0.68, 0.78] : [1.0, 0.96, 0.90];
+      const W = [cx + ox + Math.cos(th) * cR, baseY + h * cH, cz + oz + Math.sin(th) * cR];
+      put(PTS, W, shade(norm([Math.cos(th), 0.1, Math.sin(th)]), col, 0.18, 18, 0.50, 0.05), [0, 0, 0], rand(), 0.74);
+    }
+    // Dark wick
+    for (let i = 0; i < 45; i++) {
+      put(PTS, [cx + ox, baseY + cH + rand() * 0.032, cz + oz], [0.16, 0.12, 0.10], [0, 0, 0], rand(), 0.74);
+    }
+
+    // 3D Teardrop Candle Flame (flag = 10.0 + c; aVec stores local offset from wick for 3D blow bend!)
+    const flameBase = [cx + ox, baseY + cH + 0.030, cz + oz];
+    for (let i = 0; i < 680; i++) {
+      const th = rnd(0, TAU), u = Math.pow(rand(), 0.78); // 0 wick -> 1 flame tip
+      const fR = 0.044 * Math.sin(Math.PI * Math.pow(u, 0.62)) * (1 - 0.35 * u) * Math.sqrt(rand());
+      const off = [Math.cos(th) * fR, u * 0.165, Math.sin(th) * fR];
+      const col = u < 0.22
+        ? mix3([0.36, 0.58, 1.0], [1.0, 0.98, 0.85], u / 0.22)
+        : mix3([1.0, 0.96, 0.68], [1.0, 0.44, 0.08], smooth(0.25, 1.0, u));
+      put(PTS, flameBase, col, off, rand(), 10.0 + c);
+    }
+
+    // 3D Rising Smoke Wisp (flag = 20.0 + c; rises gracefully once candle c is blown out!)
+    for (let i = 0; i < 240; i++) {
+      const phase = rand();
+      const off = [rnd(-0.025, 0.025), phase * 0.55, rnd(-0.025, 0.025)];
+      const col = mix3([0.78, 0.78, 0.86], [0.96, 0.92, 0.98], rand());
+      put(PTS, flameBase, col, off, phase, 20.0 + c);
+    }
+  }
+}
+
+// ============================================================================
+// 4. 3D GIFT BOX (Left-Front of Picnic Table) + OPENING LID + RISING LOVE LETTER
+// ============================================================================
+const GIFT_POS = [-1.18, -0.44, 0.46];
+
+function addGiftBox3D(center) {
+  const cx = center[0], cy = center[1], cz = center[2];
+  const hx = 0.26, hy = 0.22, hz = 0.26;
+
+  // Box Base (Blush-ivory wrapped box with satin burgundy cross-ribbon)
+  for (let i = 0; i < 8200; i++) {
+    const face = (rand() * 5) | 0;
+    let lx, ly, lz, nl;
+    if (face === 0) { lx = rnd(-hx, hx); ly = rnd(-hy, hy); lz = hz; nl = [0, 0, 1]; }
+    else if (face === 1) { lx = rnd(-hx, hx); ly = rnd(-hy, hy); lz = -hz; nl = [0, 0, -1]; }
+    else if (face === 2) { lx = hx; ly = rnd(-hy, hy); lz = rnd(-hz, hz); nl = [1, 0, 0]; }
+    else if (face === 3) { lx = -hx; ly = rnd(-hy, hy); lz = rnd(-hz, hz); nl = [-1, 0, 0]; }
+    else { lx = rnd(-hx, hx); ly = -hy; lz = rnd(-hz, hz); nl = [0, -1, 0]; }
+
+    const isRibbon = (Math.abs(lx) < 0.055 && (face < 2 || face === 4)) || (Math.abs(lz) < 0.055 && face >= 2);
+    const col = isRibbon ? [0.76, 0.14, 0.30] : mix3([0.96, 0.84, 0.86], [1.0, 0.94, 0.95], 0.4 + 0.5 * (ly / hy + 0.5));
+    put(PTS, [cx + lx, cy + ly, cz + lz], shade(nl, col, isRibbon ? 0.35 : 0.12, 20, 0.44, 0.06), [0, 0, 0], rand(), 39.0);
+  }
+
+  // Opening 3D Gift Lid + Satin Bow (flag = 40.0 -> lifts & tilts back in Stage 5!)
+  const lidY = cy + hy + 0.025;
+  const lhx = hx * 1.07, lhy = 0.055, lhz = hz * 1.07;
+  for (let i = 0; i < 4200; i++) {
+    const top = rand() < 0.55;
+    let lx, ly, lz, nl;
+    if (top) {
+      lx = rnd(-lhx, lhx); lz = rnd(-lhz, lhz); ly = lhy; nl = [0, 1, 0];
+    } else {
+      const f = (rand() * 4) | 0;
+      if (f === 0) { lx = rnd(-lhx, lhx); ly = rnd(-lhy, lhy); lz = lhz; nl = [0, 0, 1]; }
+      else if (f === 1) { lx = rnd(-lhx, lhx); ly = rnd(-lhy, lhy); lz = -lhz; nl = [0, 0, -1]; }
+      else if (f === 2) { lx = lhx; ly = rnd(-lhy, lhy); lz = rnd(-lhz, lhz); nl = [1, 0, 0]; }
+      else { lx = -lhx; ly = rnd(-lhy, lhy); lz = rnd(-lhz, lhz); nl = [-1, 0, 0]; }
+    }
+    const isRibbon = Math.abs(lx) < 0.058 || Math.abs(lz) < 0.058;
+    const col = isRibbon ? [0.80, 0.16, 0.32] : [0.99, 0.91, 0.93];
+    put(PTS, [cx + lx, lidY + ly, cz + lz], shade(nl, col, isRibbon ? 0.36 : 0.14, 20, 0.46, 0.06), [0, 0, 0], rand(), 40.0);
+  }
+  // Bow loops on top of lid (flag = 40.0)
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 1200; i++) {
+      const th = rand() * Math.PI, v = rnd(-1, 1);
+      const lx = side * (0.02 + 0.18 * Math.sin(th));
+      const ly = lhy + 0.02 + 0.09 * Math.sin(th) + v * 0.025;
+      const lz = Math.cos(th) * 0.05 + v * 0.035;
+      put(PTS, [cx + lx, lidY + ly, cz + lz], shade(norm([side * 0.3, 0.7, 0.6]), [0.86, 0.18, 0.36], 0.38, 22, 0.44, 0.06), [0, 0, 0], rand(), 40.0);
+    }
+  }
+
+  // Mini 3D Stargazer Lily rising right beside the 3D love letter!
+  addStargazerLily([cx + 0.16, cy + 0.22, cz + 0.06], [0.22, 0.25, 0.94], 0.28, 0.6, 1200, 0, 41.0);
+}
+
+// ============================================================================
+// 4B. REAL 3D WEBGL POINT-CLOUD LOVE LETTER (Rises out of Gift Box to Center!)
+// ============================================================================
+function add3DLoveLetter() {
+  const cW = 760, cH = 880;
+  const off = document.createElement('canvas');
+  off.width = cW; off.height = cH;
+  const ctx = off.getContext('2d');
+  if (!ctx) return;
+
+  // Warm ivory-blush cardstock background
+  const bg = ctx.createLinearGradient(0, 0, cW * 0.2, cH);
+  bg.addColorStop(0, '#fffaf9');
+  bg.addColorStop(0.55, '#fff3f6');
+  bg.addColorStop(1, '#fce6ec');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, cW, cH);
+
+  // Soft translucent rose-heart watermark behind text
+  ctx.save();
+  ctx.fillStyle = 'rgba(244, 182, 202, 0.28)';
+  ctx.beginPath();
+  const wx = cW * 0.5, wy = cH * 0.52, ws = 155;
+  ctx.moveTo(wx, wy + ws * 0.82);
+  ctx.bezierCurveTo(wx - ws * 1.5, wy - ws * 0.1, wx - ws * 0.9, wy - ws * 1.28, wx, wy - ws * 0.38);
+  ctx.bezierCurveTo(wx + ws * 0.9, wy - ws * 1.28, wx + ws * 1.5, wy - ws * 0.1, wx, wy + ws * 0.82);
+  ctx.fill();
+  ctx.restore();
+
+  // Elegant rose-gold double border
+  ctx.strokeStyle = '#d48da4';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(24, 24, cW - 48, cH - 48);
+  ctx.strokeStyle = 'rgba(180, 62, 102, 0.35)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(38, 38, cW - 76, cH - 76);
+
+  // Crisp romantic typography
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.fillStyle = '#9c234b';
+  ctx.font = '700 22px "Quicksand", sans-serif';
+  ctx.fillText('♡  A LITTLE GIFT FOR YOU  ♡', cW * 0.5, 92);
+
+  ctx.fillStyle = '#4c1125';
+  ctx.font = 'italic 700 66px "Cormorant Garamond", Georgia, serif';
+  ctx.fillText('Untuk Aulia ♡', cW * 0.5, 178);
+
+  // Ornamental divider
+  ctx.strokeStyle = 'rgba(176, 56, 96, 0.45)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(cW * 0.24, 232); ctx.lineTo(cW * 0.76, 232);
+  ctx.stroke();
+
+  const lines = [
+    'Semoga semua doa dan harapan baik',
+    'yang baru saja kamu bisikkan malam ini',
+    'satu per satu menjadi nyata.',
+    '',
+    'Terima kasih sudah hadir dan membuat',
+    'setiap hariku terasa jauh lebih hangat.',
+    'Aku selalu bersyukur bisa mengenalmu —',
+    'dari pertemuan pertama kita',
+    'sampai seterusnya.',
+  ];
+  ctx.fillStyle = '#380e1d';
+  ctx.font = 'italic 700 37px "Cormorant Garamond", Georgia, serif';
+  let yPos = 294;
+  for (const ln of lines) {
+    if (ln) ctx.fillText(ln, cW * 0.5, yPos);
+    yPos += ln ? 50 : 24;
+  }
+
+  ctx.fillStyle = '#9b1f48';
+  ctx.font = 'italic 700 50px "Cormorant Garamond", Georgia, serif';
+  ctx.fillText('— Zaidan ♡', cW * 0.5, 766);
+
+  // Small crimson wax heart emblem at bottom
+  ctx.fillStyle = '#c42454';
+  const hx = cW * 0.5, hy = 824, hs = 18;
+  ctx.beginPath();
+  ctx.moveTo(hx, hy + hs * 0.8);
+  ctx.bezierCurveTo(hx - hs * 1.48, hy - hs * 0.1, hx - hs * 0.88, hy - hs * 1.24, hx, hy - hs * 0.34);
+  ctx.bezierCurveTo(hx + hs * 0.88, hy - hs * 1.24, hx + hs * 1.48, hy - hs * 0.1, hx, hy + hs * 0.8);
+  ctx.fill();
+
+  const img = ctx.getImageData(0, 0, cW, cH).data;
+  const hw = 0.96, hh = 1.12, rCorner = 0.10;
+  const GX = 212, GY = 244;
+
+  // Stratified jittered front face -> crystal-clear 3D point-cloud letter!
+  for (let iy = 0; iy < GY; iy++) {
+    for (let ix = 0; ix < GX; ix++) {
+      const u = (ix + 0.5 + rnd(-0.26, 0.26)) / GX;
+      const v = (iy + 0.5 + rnd(-0.26, 0.26)) / GY;
+      const lx = (u - 0.5) * 2 * hw;
+      const ly = (0.5 - v) * 2 * hh;
+      const dx = Math.max(0, Math.abs(lx) - (hw - rCorner));
+      const dy = Math.max(0, Math.abs(ly) - (hh - rCorner));
+      if (dx * dx + dy * dy > rCorner * rCorner) continue;
+
+      const dRim = Math.min(hw - Math.abs(lx), hh - Math.abs(ly));
+      const lz = 0.032 * Math.cos((u - 0.5) * Math.PI * 0.75) - 0.014 * (1 - smooth(0, 0.05, dRim));
+      const px = clamp(Math.floor(u * cW), 0, cW - 1);
+      const py = clamp(Math.floor(v * cH), 0, cH - 1);
+      const idx = (py * cW + px) * 4;
+      const sh = (0.94 + 0.06 * (1 - v * 0.4)) * rnd(0.97, 1.03);
+      const col = [(img[idx] / 255) * sh, (img[idx + 1] / 255) * sh, (img[idx + 2] / 255) * sh];
+      put(PTS, [lx, ly, lz], col, [0, 0, 0], rand(), 42.0);
+    }
+  }
+  // Soft burgundy back face (visible if rotated 360°)
+  for (let i = 0; i < 4200; i++) {
+    const u = rand(), v = rand();
+    const lx = (u - 0.5) * 2 * hw, ly = (0.5 - v) * 2 * hh;
+    const dx = Math.max(0, Math.abs(lx) - (hw - rCorner));
+    const dy = Math.max(0, Math.abs(ly) - (hh - rCorner));
+    if (dx * dx + dy * dy > rCorner * rCorner) continue;
+    put(PTS, [lx, ly, -0.025], [0.46, 0.10, 0.22], [0, 0, 0], rand(), 42.0);
+  }
+}
+
+// ============================================================================
+// 5. MAGIC MOMENT SPARKLING STARS & ROSE-GOLD FIREFLIES (flag = 30.0)
+// ============================================================================
+function addMagicStars() {
+  for (let i = 0; i < 2600; i++) {
+    const x = rnd(-3.4, 3.4), y = rnd(-1.4, 2.4), z = rnd(-2.4, 0.8);
+    const kind = rand();
+    const col = kind < 0.45
+      ? [1.0, 0.92, 0.68] // golden lantern sparkle
+      : kind < 0.80
+        ? [1.0, 0.74, 0.86] // rose-pink stardust
+        : [0.96, 0.96, 1.0]; // crisp white starlight
+    put(PTS, [x, y, z], col, [rnd(-0.2, 0.2), rnd(0.25, 0.85), rnd(-0.2, 0.2)], rand(), 30.0);
+  }
+}
+
+function buildScene() {
+  addPicnicTable(-0.66);
+  addBirthdayCake3D([0.0, -0.62, 0.08]);
+  addGiftBox3D(GIFT_POS);
+  add3DLoveLetter();
+
+  // Warm flanking 3D lanterns on the picnic table
+  addLantern([-1.44, -0.44, -0.24], 1.05);
+  addLantern([ 1.38, -0.44,  0.12], 0.98);
+
+  // Foreground 3D Stargazer Lilies with frosty-white hairline fringes
+  addStargazerLily([-1.78, -0.96, 0.72], [0.26, 0.24, 0.94], 0.48, 0.45, 2200, 180, 0.06);
+  addStargazerLily([ 1.72, -0.94, 0.76], [-0.24, 0.22, 0.95], 0.48, 1.15, 2200, 180, 0.06);
+  addStargazerLily([ 0.88, -0.60, 0.46], [-0.14, 0.42, 0.90], 0.28, 0.85, 1300, 110, 0.08);
+
+  addMagicStars();
+
+  // Signature silk connection threads
+  const bins = new Map(), bh = 0.032;
+  surfSamples.forEach((p, i) => {
+    const k = Math.floor(p[1] / bh);
+    if (!bins.has(k)) bins.set(k, []);
+    bins.get(k).push(i);
+  });
+  let made = 0, guard = 0;
+  while (made < 1200 && guard++ < 40000 && surfSamples.length > 2) {
+    const a = surfSamples[(rand() * surfSamples.length) | 0];
+    const row = bins.get(Math.floor(a[1] / bh) + ((rand() * 3) | 0) - 1);
+    if (!row) continue;
+    const b = surfSamples[row[(rand() * row.length) | 0]];
+    const dx = Math.abs(a[0] - b[0]);
+    if (dx < 0.22 || dx > 1.25) continue;
+    const z = Math.min(a[2], b[2]) - rnd(0.08, 0.20);
+    const g = rnd(0.40, 0.82);
+    put(CONN, [a[0], a[1], z], [g, g * 0.88, g * 0.92], [0, 0, 0], rand(), 0.05);
+    put(CONN, [b[0], b[1], z], [g, g * 0.88, g * 0.92], [0, 0, 0], rand(), 0.05);
+    made++;
+  }
+}
+
+// ============================================================================
+// WEBGL 1 SHADERS (Independent 5-Candle Flames, Rising Smoke, Magic Stars & 3D Gift/Letter!)
+// ============================================================================
+const VS = `
+precision highp float;
+attribute vec3 aPos, aCol, aVec;
+attribute vec2 aSF;
+uniform mat3 uR;
+uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uMode;
+uniform float uBlow, uMagic, uGiftOpen, uGiftHov, uCamY;
+uniform float uC0, uC1, uC2, uC3, uC4;
+uniform float uS0, uS1, uS2, uS3, uS4;
+varying vec4 vC;
+
+vec3 flow(vec3 p, float t){
+  return vec3(
+    sin(p.y * 1.5 + t * 0.52) + 0.55 * sin(p.z * 2.6 + p.x * 1.2 + t * 0.35),
+    sin(p.x * 1.7 + t * 0.44 + 1.7) + 0.55 * sin(p.z * 2.3 - t * 0.38 + p.y * 0.8),
+    sin(p.x * 2.2 + p.y * 1.0 + t * 0.40) + 0.55 * sin(p.y * 2.1 - t * 0.48)
+  );
+}
+
+float getCandle(float idx) {
+  if (idx < 0.5) return uC0;
+  if (idx < 1.5) return uC1;
+  if (idx < 2.5) return uC2;
+  if (idx < 3.5) return uC3;
+  return uC4;
+}
+float getSmoke(float idx) {
+  if (idx < 0.5) return uS0;
+  if (idx < 1.5) return uS1;
+  if (idx < 2.5) return uS2;
+  if (idx < 3.5) return uS3;
+  return uS4;
+}
+
+void main(){
+  float s = aSF.x;
+  float flag = aSF.y;
+  vec3 p = aPos;
+  vec3 col = aCol;
+  float alphaMul = 1.0;
+  float psMul = 1.0;
+
+  if (uMode < 0.5) {
+    if (flag >= 9.5 && flag < 15.5) {
+      // 3D Candle Flame: flickers warmly, bends backward when blown, shrinks out when extinguished!
+      float lit = getCandle(flag - 10.0);
+      vec3 off = aVec * (0.15 + 0.85 * lit);
+      float hNorm = clamp(aVec.y / 0.165, 0.0, 1.0);
+      float flick = sin(uT * 9.5 + s * 28.0 + flag * 3.1) * 0.016 * hNorm;
+      off.x += flick + uBlow * 0.055 * hNorm * sin(uT * 22.0 + flag * 2.0);
+      off.z -= uBlow * 0.14 * hNorm * hNorm;
+      off.y *= (1.0 - 0.35 * uBlow) * (0.94 + 0.12 * sin(uT * 11.0 + flag));
+      p = aPos + off;
+      alphaMul = lit;
+      psMul = 1.15;
+    } else if (flag >= 19.5 && flag < 25.5) {
+      // 3D Rising Smoke Wisp after candle extinguishes!
+      float sm = getSmoke(flag - 20.0);
+      float cyc = fract(s + uT * 0.36);
+      float rise = cyc * 0.58 * sm;
+      p = aPos + vec3(
+        aVec.x * (1.0 + rise * 4.5) + sin(uT * 2.4 + cyc * 7.0 + flag) * 0.045 * cyc,
+        rise,
+        aVec.z * (1.0 + rise * 4.5) - 0.06 * cyc
+      );
+      alphaMul = sm * sin(cyc * 3.14159) * (1.0 - smoothstep(0.65, 1.0, cyc)) * 0.72;
+      psMul = 0.9 + 0.7 * cyc;
+    } else if (flag >= 29.5 && flag < 35.0) {
+      // Magic Moment sparkling stars & rising golden fireflies!
+      float tw = 0.45 + 0.55 * sin(uT * (2.6 + 3.2 * s) + s * 60.0);
+      float baseVis = 0.22 + 0.78 * uMagic;
+      p += aVec * (0.25 * uMagic * sin(uT * 0.9 + s * 18.0));
+      p.y += 0.18 * uMagic * fract(s + uT * 0.14);
+      alphaMul = baseVis * tw;
+      psMul = 0.75 + 0.85 * uMagic * tw;
+    } else if (flag >= 38.5 && flag < 39.5) {
+      // 3D Gift Box Base: pulses & glows warmly on hover in Stage 5!
+      vec3 gc = vec3(-1.18, -0.44, 0.46);
+      float pulse = 1.0 + 0.075 * uGiftHov * (0.85 + 0.15 * sin(uT * 4.5));
+      p = gc + (p - gc) * pulse;
+      col *= (1.0 + 0.30 * uGiftHov) * (1.0 - 0.42 * smoothstep(0.25, 1.0, uGiftOpen));
+    } else if (flag >= 39.5 && flag < 40.5) {
+      // 3D Gift Box Lid: glows on hover, then hinges & lifts smoothly open when tapped!
+      vec3 gc = vec3(-1.18, -0.44, 0.46);
+      if (uGiftHov > 0.001 && uGiftOpen < 0.05) {
+        float pulse = 1.0 + 0.075 * uGiftHov * (0.85 + 0.15 * sin(uT * 4.5));
+        p = gc + (p - gc) * pulse;
+        p.y += 0.03 * uGiftHov;
+        col *= (1.0 + 0.30 * uGiftHov);
+      }
+      vec3 hinge = vec3(-1.18, -0.20, 0.20);
+      float e = uGiftOpen;
+      float ang = -e * 1.48;
+      vec3 d = p - hinge;
+      float ca = cos(ang), sa = sin(ang);
+      p = hinge + vec3(d.x, d.y * ca - d.z * sa, d.y * sa + d.z * ca);
+      p.y += 0.14 * e;
+      p.z -= 0.10 * e;
+      col *= (1.0 - 0.42 * smoothstep(0.25, 1.0, e));
+    } else if (flag >= 40.5 && flag < 41.5) {
+      // Mini 3D Stargazer Lily rising right beside the 3D love letter!
+      float e = smoothstep(0.15, 1.0, uGiftOpen);
+      vec3 startC = vec3(-1.18, -0.34, 0.46);
+      vec3 endC = vec3(0.86, -0.82, 1.12);
+      p = mix(startC, endC, e) + (p - startC) * (0.25 + 0.95 * e);
+      p.y += 0.035 * sin(uT * 2.2) * e;
+      alphaMul = e;
+    } else if (flag >= 41.5) {
+      // REAL 3D WEBGL LOVE LETTER rising out of the Gift Box into Center Stage!
+      float e = smoothstep(0.16, 1.0, uGiftOpen);
+      float sc = 0.16 + 0.84 * e;
+      vec3 startC = vec3(-1.18, -0.36, 0.46);
+      vec3 endC = vec3(0.0, -0.14, 0.98);
+      p = mix(startC, endC, e) + p * sc;
+      p += 0.004 * flow(p, uT);
+      p.y += 0.025 * sin(uT * 1.8) * e;
+      alphaMul = smoothstep(0.12, 0.42, uGiftOpen);
+    } else {
+      float mob = 1.0 - 0.72 * clamp(flag, 0.0, 1.0);
+      p += (0.016 * mob) * flow(p, uT);
+      p += (0.004 * mob) * flow(p * 3.4 + 4.0, uT * 1.7);
+      p += (0.0016 * mob) * vec3(sin(uT * 2.2 + s * 88.0), cos(uT * 2.7 + s * 68.0), sin(uT * 1.6 + s * 48.0));
+      // Warm magic glow boost, then softly dim background when the 3D Love Letter takes center stage!
+      col *= (1.0 + 0.16 * uMagic) * (1.0 - 0.48 * smoothstep(0.25, 1.0, uGiftOpen));
+    }
+  } else {
+    float tip = (uMode > 1.5) ? flag : 0.0;
+    p += 0.016 * flow(p, uT);
+    if (tip > 0.5) {
+      vec3 hv = aVec * uHair * (0.76 + 0.40 * sin(uT * 1.4 + s * 40.0));
+      p += hv;
+    }
+  }
+
+  vec3 q = uR * p;
+  float w = 7.4 - q.z;
+  gl_Position = vec4(q.x * uF / uAsp, (q.y + uCamY) * uF, (-q.z * 0.11 - uBias) * w, w);
+  gl_PointSize = (alphaMul < 0.02) ? 0.0 : (uPs * psMul * 7.4 / w);
+  float tipA = (uMode > 1.5) ? (1.0 - 0.42 * flag) : 1.0;
+  vC = vec4(min(vec3(1.0), col * ((uMode < 0.5) ? alphaMul : 1.0)), uAlpha * alphaMul * tipA);
+}`;
+
+const FS = `
+precision mediump float;
+uniform float uRound;
+varying vec4 vC;
+void main(){
+  if (uRound > 0.5) {
+    vec2 d = gl_PointCoord - 0.5;
+    if (dot(d, d) > 0.27) discard;
+  }
+  gl_FragColor = vC;
+}`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+const loc = {};
+for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
+const U = {};
+for (const n of [
+  'uR','uT','uF','uAsp','uPs','uAlpha','uBias','uHair','uMode','uRound',
+  'uBlow','uMagic','uGiftOpen','uGiftHov','uCamY',
+  'uC0','uC1','uC2','uC3','uC4','uS0','uS1','uS2','uS3','uS4'
+]) U[n] = gl.getUniformLocation(prog, n);
+
+function makeBuf(arr) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+  return { b, n: arr.length / 11 };
+}
+let B = null;
+
+function bind(o) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, o.b);
+  const S = 44;
+  if (loc.aPos >= 0) { gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, S, 0); }
+  if (loc.aCol >= 0) { gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, S, 12); }
+  if (loc.aVec >= 0) { gl.enableVertexAttribArray(loc.aVec); gl.vertexAttribPointer(loc.aVec, 3, gl.FLOAT, false, S, 24); }
+  if (loc.aSF >= 0)  { gl.enableVertexAttribArray(loc.aSF);  gl.vertexAttribPointer(loc.aSF,  2, gl.FLOAT, false, S, 36); }
+}
+
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  gl.viewport(0, 0, cv.width, cv.height);
+}
+addEventListener('resize', resize);
+resize();
+
+// ============================================================================
+// 5-STAGE INTERACTIVE SURPRISE FLOW + MIC & HOLD-TO-BLOW DETECTION
+// ============================================================================
+const stageTitle = document.getElementById('stageTitle');
+const stageSub = document.getElementById('stageSub');
+const wishBar = document.getElementById('wishBar');
+const blowPanel = document.getElementById('blowPanel');
+const blowBtn = document.getElementById('blowBtn');
+const blowHint = document.getElementById('blowHint');
+const micToggle = document.getElementById('micToggle');
+const candleDots = Array.from(document.querySelectorAll('.candle-dot'));
+const giftHint = document.getElementById('giftHint');
+const giftBar = document.getElementById('giftBar');
+const stageHead = document.getElementById('stageHead');
+
+// Build 11 waveform bars on each side of the mic button
+const waveBars = [];
+for (const sideId of ['waveLeft', 'waveRight']) {
+  const el = document.getElementById(sideId);
+  for (let i = 0; i < 11; i++) {
+    const bar = document.createElement('span');
+    bar.className = 'wave-bar';
+    el.appendChild(bar);
+    waveBars.push(bar);
+  }
+}
+
+// Stages: 1 = Approach, 2 = Make a Wish, 3 = Blow Candles, 4 = Magic Moment, 5 = A Little Gift
+let stage = 1;
+let stageTime = 0;
+const candleLit = [1, 1, 1, 1, 1];
+const candleTarget = [1, 1, 1, 1, 1];
+const smokeVal = [0, 0, 0, 0, 0];
+const smokeClock = [0, 0, 0, 0, 0];
+let nextCandleIdx = 0;
+let blowHold = false;
+let blowAccum = 0;
+let blowPower = 0;
+let magicVal = 0, magicTarget = 0;
+let giftOpen = 0, giftTarget = 0, giftHov = 0, giftIsHov = false;
+
+function setStage(n) {
+  if (stage === n) return;
+  stage = n;
+  stageTime = 0;
+  wishBar.classList.toggle('show', n === 2);
+  blowPanel.classList.toggle('show', n === 3);
+  giftHint.classList.toggle('show', n === 5 && giftTarget < 0.5);
+
+  if (n === 1) {
+    stageTitle.textContent = 'A Little Surprise ♡';
+    stageSub.textContent = 'I have a little something for you...';
+  } else if (n === 2) {
+    stageTitle.textContent = 'Make a Wish ♡';
+    stageSub.textContent = 'Close your eyes and make a wish...';
+  } else if (n === 3) {
+    stageTitle.textContent = 'Blow the Candles ♡';
+    stageSub.textContent = 'Tutup matamu sebentar, lalu tiup lilinnya ya...';
+  } else if (n === 4) {
+    stageTitle.textContent = 'The Magic Moment ✨';
+    stageSub.textContent = 'May all your wishes come true, Aulia ♡';
+    magicTarget = 1;
+    stopMic();
+  } else if (n === 5) {
+    stageTitle.textContent = 'A Little Gift ♡';
+    stageSub.textContent = 'Ketuk kotak hadiah 3D di sebelah kue untuk membukanya...';
+  }
+}
+
+document.getElementById('btnWishDone').addEventListener('click', () => setStage(3));
+
+// Hold-to-blow simulation (Pointer + Spacebar)
+const startHold = e => { if (e) e.preventDefault(); blowHold = true; blowBtn.classList.add('blowing'); };
+const endHold = () => { blowHold = false; blowBtn.classList.remove('blowing'); };
+blowBtn.addEventListener('pointerdown', startHold);
+addEventListener('pointerup', endHold);
+addEventListener('pointercancel', endHold);
+addEventListener('keydown', e => {
+  if (e.code === 'Space' && stage === 3) { e.preventDefault(); startHold(); }
+});
+addEventListener('keyup', e => {
+  if (e.code === 'Space') endHold();
+});
+
+// Real Microphone Blow Detection via Web Audio API!
+let audioCtx = null, analyser = null, micStream = null, micData = null, micActive = false;
+async function toggleMic() {
+  if (micActive) { stopMic(); return; }
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtx.createMediaStreamSource(micStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+    micData = new Uint8Array(analyser.frequencyBinCount);
+    micActive = true;
+    micToggle.classList.add('on');
+    micToggle.textContent = 'Mikrofon Aktif — Tiup sekarang! 🌬️';
+    blowHint.textContent = 'Tiup perlahan ke arah mikrofonmu ♡';
+  } catch {
+    blowHint.textContent = 'Mikrofon tidak diizinkan — klik & tahan tombol untuk meniup ♡';
+  }
+}
+function stopMic() {
+  micActive = false;
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
+  analyser = null;
+  micToggle.classList.remove('on');
+  micToggle.textContent = 'Aktifkan Mikrofon untuk Meniup 🎙️';
+}
+micToggle.addEventListener('click', toggleMic);
+
+function sampleMicLevel() {
+  if (!micActive || !analyser || !micData) return 0;
+  analyser.getByteFrequencyData(micData);
+  let sum = 0;
+  for (let i = 0; i < 42; i++) sum += micData[i];
+  const avg = sum / (42 * 255);
+  return clamp((avg - 0.14) / 0.30, 0, 1);
+}
+
+// Stage 5: Direct 3D Gift Box Click & Hover Projection (Just like 3D Ribbon in lilies.html!)
+const cam = { R: [1,0,0,0,1,0,0,0,1], uF: 1, asp: 1, camY: 0 };
+function project3D(p) {
+  const R = cam.R;
+  const qx = R[0] * p[0] + R[3] * p[1] + R[6] * p[2];
+  const qy = R[1] * p[0] + R[4] * p[1] + R[7] * p[2];
+  const qz = R[2] * p[0] + R[5] * p[1] + R[8] * p[2];
+  const w = 7.4 - qz;
+  return [((qx * cam.uF / cam.asp) / w * 0.5 + 0.5) * W, (0.5 - ((qy + cam.camY) * cam.uF / w) * 0.5) * H];
+}
+function isOverGiftBox(clientX, clientY) {
+  if (stage !== 5 || giftTarget > 0.5) return false;
+  const c = project3D([GIFT_POS[0], GIFT_POS[1] + 0.04, GIFT_POS[2]]);
+  const edge = project3D([GIFT_POS[0] + 0.36, GIFT_POS[1] + 0.40, GIFT_POS[2]]);
+  const rx = Math.max(58, Math.abs(edge[0] - c[0]));
+  const ry = Math.max(58, Math.abs(edge[1] - c[1]));
+  const dx = (clientX - c[0]) / rx, dy = (clientY - c[1]) / ry;
+  return dx * dx + dy * dy <= 1.0;
+}
+function openGift3D() {
+  if (giftTarget > 0.5) return;
+  giftTarget = 1;
+  giftIsHov = false;
+  cv.classList.remove('hot');
+  giftHint.classList.remove('show');
+  stageHead.classList.add('hide');
+  orbit.trx = 0; orbit.try = 0; orbit.tzoom = 1.0;
+  setTimeout(() => giftBar.classList.add('show'), 1100);
+}
+
+// Orbit / parallax camera controls + direct 3D Gift Box tap
+const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+const orbit = { rx: 0, ry: 0, trx: 0, try: 0, zoom: 1.0, tzoom: 1.0, drag: false, lx: 0, ly: 0, downX: 0, downY: 0, moved: false };
+cv.addEventListener('pointerdown', e => {
+  orbit.drag = true;
+  orbit.lx = e.clientX; orbit.ly = e.clientY;
+  orbit.downX = e.clientX; orbit.downY = e.clientY;
+  orbit.moved = false;
+});
+addEventListener('pointerup', e => {
+  const wasClick = orbit.drag && !orbit.moved && Math.hypot(e.clientX - orbit.downX, e.clientY - orbit.downY) < 12;
+  orbit.drag = false;
+  if (wasClick && isOverGiftBox(e.clientX, e.clientY)) openGift3D();
+});
+addEventListener('pointermove', e => {
+  if (orbit.drag) {
+    if (Math.hypot(e.clientX - orbit.downX, e.clientY - orbit.downY) > 6) orbit.moved = true;
+    orbit.try = clamp(orbit.try + (e.clientX - orbit.lx) * 0.005, -0.85, 0.85);
+    orbit.trx = clamp(orbit.trx + (e.clientY - orbit.ly) * 0.004, -0.35, 0.38);
+    orbit.lx = e.clientX; orbit.ly = e.clientY;
+  } else {
+    mouse.tx = e.clientX / W * 2 - 1;
+    mouse.ty = e.clientY / H * 2 - 1;
+    const hov = isOverGiftBox(e.clientX, e.clientY);
+    giftIsHov = hov;
+    cv.classList.toggle('hot', hov);
+  }
+});
+addEventListener('wheel', e => {
+  e.preventDefault();
+  orbit.tzoom = clamp(orbit.tzoom * (e.deltaY > 0 ? 0.93 : 1.07), 0.72, 1.85);
+}, { passive: false });
+
+// Fade entrance veil
+requestAnimationFrame(() => {
+  const v = document.getElementById('introVeil');
+  if (v) v.classList.add('fade');
+});
+
+// ============================================================================
+// MAIN RENDER LOOP
+// ============================================================================
+let t = 0, last = performance.now();
+function frameLoop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  t += dt;
+  stageTime += dt;
+
+  // Stage 1 -> Stage 2 automatic approach choreography
+  if (stage === 1 && stageTime > 2.6) setStage(2);
+  // Stage 2 -> Stage 3 gentle auto-advance after wish moment (or user clicks button)
+  if (stage === 2 && stageTime > 4.6) setStage(3);
+  // Stage 4 -> Stage 5 transition into A Little Gift
+  if (stage === 4 && stageTime > 3.2) setStage(5);
+
+  // Blow logic during Stage 3 (real mic OR hold button/space)
+  const micLvl = stage === 3 ? sampleMicLevel() : 0;
+  const targetBlow = stage === 3 ? Math.max(blowHold ? 1.0 : 0.0, micLvl) : 0;
+  blowPower += (targetBlow - blowPower) * 0.18;
+
+  if (stage === 3) {
+    if (blowPower > 0.25) {
+      blowAccum += dt * (0.85 + 1.15 * blowPower);
+      if (blowAccum >= 0.42 && nextCandleIdx < 5) {
+        blowAccum = 0;
+        // Extinguish candles one by one (outer -> center order for drama!)
+        const order = [0, 4, 1, 3, 2];
+        const ci = order[nextCandleIdx];
+        candleTarget[ci] = 0;
+        if (candleDots[ci]) candleDots[ci].classList.add('out');
+        nextCandleIdx++;
+        if (nextCandleIdx >= 5) {
+          endHold();
+          setTimeout(() => setStage(4), 480);
+        }
+      }
+    }
+    // Animate waveform bars live
+    for (let i = 0; i < waveBars.length; i++) {
+      const distMid = 1 - Math.abs((i % 11) - 5) / 6;
+      const idle = 6 + 6 * distMid * (0.5 + 0.5 * Math.sin(t * 3.5 + i * 0.7));
+      const active = blowPower * (26 * distMid * (0.55 + 0.45 * Math.sin(t * 20.0 + i * 1.3)));
+      waveBars[i].style.height = `${(idle + active).toFixed(1)}px`;
+    }
+  }
+
+  // Smooth candle extinguish & rising smoke wisps
+  for (let i = 0; i < 5; i++) {
+    candleLit[i] += (candleTarget[i] - candleLit[i]) * 0.16;
+    if (candleTarget[i] < 0.5) {
+      smokeClock[i] += dt;
+      smokeVal[i] = smooth(0.0, 0.35, smokeClock[i]) * (1.0 - smooth(3.6, 6.2, smokeClock[i]));
+    }
+  }
+
+  magicVal += (magicTarget - magicVal) * 0.035;
+  giftOpen += (giftTarget - giftOpen) * 0.045;
+  giftHov += ((giftIsHov ? 1 : 0) - giftHov) * 0.14;
+
+  mouse.x += (mouse.tx - mouse.x) * 0.05;
+  mouse.y += (mouse.ty - mouse.y) * 0.05;
+  orbit.rx += (orbit.trx - orbit.rx) * 0.08;
+  orbit.ry += (orbit.try - orbit.ry) * 0.08;
+  orbit.zoom += (orbit.tzoom - orbit.zoom) * 0.09;
+
+  // Stage 1 cinematic camera approach + Stage 5 subtle glance toward Gift Box (re-centers as 3D letter rises!)
+  const approach = stage === 1 ? smooth(0.0, 2.4, stageTime) : 1.0;
+  const camApproachZoom = mix(0.58, 1.0, approach);
+  const giftPanY = (stage === 5) ? 0.24 * smooth(0.0, 1.4, stageTime) * (1.0 - giftOpen) : 0.0;
+  const camY = mix(0.05, 0.20, approach) + (stage === 3 ? 0.14 : 0.0) - 0.12 * giftOpen;
+
+  const ay = Math.sin(t * 0.22) * 0.055 * (1 - 0.5 * giftOpen) + mouse.x * 0.14 + orbit.ry + giftPanY;
+  const ax = 0.14 * (1 - 0.65 * giftOpen) + Math.sin(t * 0.16 + 1.0) * 0.025 + mouse.y * 0.07 + orbit.rx;
+  const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+  const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+
+  const asp = cv.width / cv.height;
+  const uFVal = Math.min(7.4 / 1.78, 7.4 * asp / 2.25) * orbit.zoom * camApproachZoom;
+  cam.R = R; cam.uF = uFVal; cam.asp = asp; cam.camY = camY;
+
+  gl.depthMask(true);
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+
+  gl.uniformMatrix3fv(U.uR, false, R);
+  gl.uniform1f(U.uT, t);
+  gl.uniform1f(U.uAsp, asp);
+  gl.uniform1f(U.uF, uFVal);
+  gl.uniform1f(U.uPs, Math.max(2.1, Math.min(cv.height, cv.width * 1.1) / 860 * 3.35) * Math.sqrt(orbit.zoom));
+  gl.uniform1f(U.uHair, 1.0 + 0.34 * Math.sin(t * 0.55));
+  gl.uniform1f(U.uBlow, blowPower);
+  gl.uniform1f(U.uMagic, magicVal);
+  gl.uniform1f(U.uGiftOpen, giftOpen);
+  gl.uniform1f(U.uGiftHov, giftHov);
+  gl.uniform1f(U.uCamY, camY);
+  gl.uniform1f(U.uC0, candleLit[0]); gl.uniform1f(U.uC1, candleLit[1]); gl.uniform1f(U.uC2, candleLit[2]);
+  gl.uniform1f(U.uC3, candleLit[3]); gl.uniform1f(U.uC4, candleLit[4]);
+  gl.uniform1f(U.uS0, smokeVal[0]);  gl.uniform1f(U.uS1, smokeVal[1]);  gl.uniform1f(U.uS2, smokeVal[2]);
+  gl.uniform1f(U.uS3, smokeVal[3]);  gl.uniform1f(U.uS4, smokeVal[4]);
+
+  // Pass 1: 3D Cake, Picnic Table, Lanterns, Candles, Smoke, Gift Box & Magic Stars
+  gl.disable(gl.BLEND);
+  gl.depthMask(true);
+  gl.uniform1f(U.uMode, 0.0);
+  gl.uniform1f(U.uRound, 1.0);
+  gl.uniform1f(U.uAlpha, 1.0);
+  gl.uniform1f(U.uBias, 0.0);
+  bind(B.pts);
+  gl.drawArrays(gl.POINTS, 0, B.pts.n);
+
+  // Pass 2: Subtle silk connection threads
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.uniform1f(U.uMode, 1.0);
+  gl.uniform1f(U.uRound, 0.0);
+  gl.uniform1f(U.uAlpha, 0.14);
+  bind(B.conn);
+  gl.drawArrays(gl.LINES, 0, B.conn.n);
+
+  // Pass 3: Luminous frosty-white Stargazer lily edge hairlines
+  gl.uniform1f(U.uMode, 2.0);
+  gl.uniform1f(U.uRound, 0.0);
+  gl.uniform1f(U.uAlpha, 0.78);
+  gl.uniform1f(U.uBias, 0.005);
+  bind(B.hair);
+  gl.drawArrays(gl.LINES, 0, B.hair.n);
+
+  requestAnimationFrame(frameLoop);
+}
+
+let started = false;
+function startScene() {
+  if (started) return;
+  started = true;
+  buildScene();
+  B = { pts: makeBuf(PTS), hair: makeBuf(HAIR), conn: makeBuf(CONN) };
+  last = performance.now();
+  requestAnimationFrame(frameLoop);
+}
+if (document.fonts && document.fonts.ready) {
+  Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 600))]).then(startScene);
+} else {
+  startScene();
+}
+</script>
+</body>
+</html>
