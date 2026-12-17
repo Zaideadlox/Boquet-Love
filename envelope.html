@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>For You ♡ — 3D Point-Lines Envelope</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,9 +11,16 @@
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
     height: 100%;
-    background: #000;
+    height: 100dvh;
+    background:
+      radial-gradient(ellipse 70% 62% at 50% 48%, rgba(20, 8, 24, 0.28) 0%, rgba(12, 5, 16, 0.42) 100%),
+      url('./backgrounds/bg-envelope.jpg') center / cover no-repeat,
+      #1b0b18;
     overflow: hidden;
+    overscroll-behavior: none;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
     color: #fff3f5;
   }
@@ -24,6 +31,7 @@
     height: 100%;
     display: block;
     cursor: pointer;
+    touch-action: none;
   }
 
   /* Minimal floating caption under the closed 3D envelope */
@@ -161,7 +169,7 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    background: radial-gradient(circle at 50% 50%, rgba(44, 6, 18, 0.96) 0%, #000 68%);
+    background: radial-gradient(circle at 50% 50%, #3d1226 0%, #210a17 55%, #150712 100%);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.85s cubic-bezier(.4,0,.2,1);
@@ -219,7 +227,7 @@
 
 const TAU = Math.PI * 2;
 const cv = document.getElementById('gl');
-const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+const gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
 if (!gl) throw new Error('WebGL unavailable');
 
 let _s = 20261218;
@@ -1090,10 +1098,13 @@ function start() {
     const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
     curR = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
     curAsp = cv.width / cv.height;
-    curF = Math.min(6.9 / 2.25, 6.9 * curAsp / 1.98) * (1.0 + 0.68 * uWarp * uWarp);
+    const isPortrait = curAsp < 0.85;
+    const horizSpan = isPortrait ? 1.54 : 1.98;
+    curF = Math.min(6.9 / 2.25, 6.9 * curAsp / horizSpan) * (1.0 + 0.68 * uWarp * uWarp);
+    const mobilePsBoost = isPortrait ? Math.sqrt(1.98 / horizSpan) : 1.0;
 
     gl.depthMask(true);
-    gl.clearColor(0, 0, 0, 1);
+    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
@@ -1102,7 +1113,7 @@ function start() {
     gl.uniform1f(U.uT, t);
     gl.uniform1f(U.uAsp, curAsp);
     gl.uniform1f(U.uF, curF);
-    gl.uniform1f(U.uPs, Math.max(2.1, Math.min(cv.height, cv.width * 1.1) / 860 * 3.15));
+    gl.uniform1f(U.uPs, Math.max(2.1, Math.min(cv.height, cv.width * 1.1) / 860 * 3.15) * mobilePsBoost);
     gl.uniform1f(U.uHair, 1.0 + 0.35 * Math.sin(t * 0.55));
     gl.uniform1f(U.uRibbon, uRibbon);
     gl.uniform1f(U.uFlap, uFlap);
@@ -1126,7 +1137,7 @@ function start() {
 
     // Pass 2: Subtle silk connection threads
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     gl.uniform1f(U.uMode, 1.0);
     gl.uniform1f(U.uRound, 0.0);

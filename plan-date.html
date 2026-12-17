@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Let's Plan Our First Meet ♡ — 3D Point-Lines</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,9 +11,16 @@
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
     height: 100%;
-    background: #000;
+    height: 100dvh;
+    background:
+      radial-gradient(ellipse 70% 64% at 50% 48%, rgba(16, 10, 28, 0.26) 0%, rgba(10, 6, 18, 0.42) 100%),
+      url('./backgrounds/bg-plan-date.jpg') center / cover no-repeat,
+      #190d22;
     overflow: hidden;
+    overscroll-behavior: none;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
     color: #fff3f5;
   }
@@ -33,7 +40,7 @@
     position: fixed;
     inset: 0;
     z-index: 30;
-    background: #000;
+    background: radial-gradient(circle at 50% 50%, #391529 0%, #210b19 58%, #150712 100%);
     opacity: 1;
     pointer-events: none;
     transition: opacity 0.9s cubic-bezier(.4,0,.2,1);
@@ -244,7 +251,6 @@
       </div>
       <div class="invite-actions">
         <a class="invite-wa" id="waLink" href="#" target="_blank" rel="noopener">Chat Zaidan di WhatsApp ♡</a>
-        <a class="invite-wa" id="surpriseLink" href="./surprise.html" style="background:linear-gradient(135deg,#6f1d45,#3e1028);border:1.5px solid rgba(255,200,220,0.45)">Ada Kejutan Kecil Untukmu ✨</a>
         <div class="invite-row-btns">
           <button class="invite-sec" id="copyInvite" type="button">Salin Undangan</button>
           <button class="invite-sec" id="closeModal" type="button">Ubah Jadwal</button>
@@ -258,7 +264,7 @@
 
 const TAU = Math.PI * 2;
 const cv = document.getElementById('gl');
-const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+const gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
 if (!gl) throw new Error('WebGL unavailable');
 
 let _s = 20261217;
@@ -1122,6 +1128,8 @@ let cardData = null;
 let cardMeta = null; // [px, py, shadeVal] per front-face point
 let cardBuf = null;
 let cardCount = 0;
+const CARD_PTS = [];
+const CARD_HAIR = [];
 
 function initCard3DGeometry() {
   const { hw, hh, depth, cW, cH } = CARD;
@@ -1190,7 +1198,7 @@ function initCard3DGeometry() {
     const isTrim = zt > 0.78 || zt < 0.16;
     const baseCol = isTrim ? [0.94, 0.76, 0.56] : [0.54, 0.10, 0.24];
     const col = shade(N, baseCol, isTrim ? 0.45 : 0.24, 24, 0.42, 0.06);
-    put(PTS, W, col, [0, 0, 0], rand(), 0.86);
+    put(CARD_PTS, W, col, [0, 0, 0], rand(), 0.86);
   }
 
   // Back wall (visible if user drags 360° behind the calendar!)
@@ -1202,7 +1210,7 @@ function initCard3DGeometry() {
     if (dx * dx + dy * dy > rCorner * rCorner) continue;
     const W = cardRig.pt([lx, ly, -depth * 0.5]);
     const col = shade(cardRig.dir([0, 0, -1]), [0.42, 0.08, 0.18], 0.22, 18, 0.36, 0.08);
-    put(PTS, W, col, [0, 0, 0], rand(), 0.86);
+    put(CARD_PTS, W, col, [0, 0, 0], rand(), 0.86);
   }
 
   cardData = new Float32Array(raw);
@@ -1241,6 +1249,8 @@ precision highp float;
 attribute vec3 aPos, aCol, aVec;
 attribute vec2 aSF;
 uniform mat3 uR;
+uniform vec3 uPivot;
+uniform vec2 uCamOff;
 uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uMode, uIntro, uCeleb;
 varying vec4 vC;
 
@@ -1287,9 +1297,9 @@ void main(){
     p += hv;
   }
 
-  vec3 q = uR * p;
+  vec3 q = uR * (p - uPivot) + uPivot;
   float w = 7.4 - q.z;
-  gl_Position = vec4(q.x * uF / uAsp, q.y * uF, (-q.z * 0.11 - uBias) * w, w);
+  gl_Position = vec4((q.x + uCamOff.x) * uF / uAsp, (q.y + uCamOff.y) * uF, (-q.z * 0.11 - uBias) * w, w);
   gl_PointSize = (alphaMul < 0.02) ? 0.0 : (uPs * 7.4 / w);
   vC = vec4(aCol * ((uMode < 0.5) ? alphaMul : 1.0), uAlpha * alphaMul * (1.0 - 0.42 * tip));
 }`;
@@ -1323,7 +1333,7 @@ gl.useProgram(prog);
 const loc = {};
 for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
 const U = {};
-for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uMode', 'uRound', 'uIntro', 'uCeleb']) U[n] = gl.getUniformLocation(prog, n);
+for (const n of ['uR', 'uPivot', 'uCamOff', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uMode', 'uRound', 'uIntro', 'uCeleb']) U[n] = gl.getUniformLocation(prog, n);
 
 function makeBuf(arr) {
   const b = gl.createBuffer();
@@ -1356,16 +1366,17 @@ resize();
 // ============================================================================
 const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 const orbit = { rx: 0, ry: 0, trx: 0, try: 0, zoom: 1.0, tzoom: 1.0, drag: false, lx: 0, ly: 0, downX: 0, downY: 0, moved: false };
-const cam = { R: [1,0,0,0,1,0,0,0,1], uF: 1, asp: 1 };
+const cam = { R: [1,0,0,0,1,0,0,0,1], uF: 1, asp: 1, offX: 0, offY: 0 };
 let celebVal = 0, celebTarget = 0;
 
 function project3D(p) {
   const R = cam.R;
-  const qx = R[0] * p[0] + R[3] * p[1] + R[6] * p[2];
-  const qy = R[1] * p[0] + R[4] * p[1] + R[7] * p[2];
-  const qz = R[2] * p[0] + R[5] * p[1] + R[8] * p[2];
+  const px = p[0] - CARD.cx, py = p[1] - CARD.cy, pz = p[2] - CARD.cz;
+  const qx = R[0] * px + R[3] * py + R[6] * pz + CARD.cx;
+  const qy = R[1] * px + R[4] * py + R[7] * pz + CARD.cy;
+  const qz = R[2] * px + R[5] * py + R[8] * pz + CARD.cz;
   const w = 7.4 - qz;
-  return [((qx * cam.uF / cam.asp) / w * 0.5 + 0.5) * W, (0.5 - (qy * cam.uF / w) * 0.5) * H];
+  return [(((qx + cam.offX) * cam.uF / cam.asp) / w * 0.5 + 0.5) * W, (0.5 - ((qy + cam.offY) * cam.uF / w) * 0.5) * H];
 }
 
 // Exact inverse mapping onto the ISOMETRICALLY ROTATED 3D card front face!
@@ -1377,7 +1388,7 @@ function screenToCardCanvas(clientX, clientY) {
   const ex0 = s10[0] - s00[0], ex1 = s10[1] - s00[1];
   const ey0 = s01[0] - s00[0], ey1 = s01[1] - s00[1];
   const det = ex0 * ey1 - ex1 * ey0;
-  if (Math.abs(det) < 1e-4) return null;
+  if (det <= 1e-4) return null;
   const dx = clientX - s00[0], dy = clientY - s00[1];
   const u = (dx * ey1 - dy * ey0) / det;
   const v = (ex0 * dy - ex1 * dx) / det;
@@ -1411,7 +1422,7 @@ function buildInvite() {
   const place = selectedPlace.trim() || 'Tempat favorit kita ♡';
   return {
     dateStr, place,
-    msg: `Hai Zaidan ♡\nYuk kita ketemu pertama kali!\n\n📅 Tanggal: ${dateStr}\n⏰ Waktu: ${selectedTime}\n📍 Tempat: ${place}\n\nCan't wait to meet you ♡`
+    msg: `Hai Zaidan ♡\nYuk kita ketemu pertama kali!\n\n✦ Tanggal: ${dateStr}\n✦ Waktu: ${selectedTime}\n✦ Tempat: ${place}\n\nCan't wait to meet you ♡`
   };
 }
 
@@ -1469,7 +1480,7 @@ addEventListener('pointerup', e => {
     sumDate.textContent = dateStr;
     sumTime.textContent = selectedTime;
     sumPlace.textContent = place;
-    waLink.href = `https://wa.me/6287776989089?text=${encodeURIComponent(msg)}`;
+    waLink.href = `https://api.whatsapp.com/send?phone=6287776989089&text=${encodeURIComponent(msg)}`;
     copyBtn.textContent = 'Salin Undangan';
     setTimeout(() => inviteModal.classList.add('show'), 420);
   }
@@ -1477,8 +1488,8 @@ addEventListener('pointerup', e => {
 addEventListener('pointermove', e => {
   if (orbit.drag) {
     if (Math.hypot(e.clientX - orbit.downX, e.clientY - orbit.downY) > 6) orbit.moved = true;
-    orbit.try = clamp(orbit.try + (e.clientX - orbit.lx) * 0.0055, -1.65, 1.65);
-    orbit.trx = clamp(orbit.trx + (e.clientY - orbit.ly) * 0.0042, -0.48, 0.48);
+    orbit.try += (e.clientX - orbit.lx) * 0.0065;
+    orbit.trx = clamp(orbit.trx + (e.clientY - orbit.ly) * 0.0042, -0.52, 0.52);
     orbit.lx = e.clientX; orbit.ly = e.clientY;
   } else {
     mouse.tx = e.clientX / W * 2 - 1;
@@ -1516,14 +1527,22 @@ function startScene() {
   add3DLantern([-2.00, -0.92, 0.36]);
 
   // Sculpted 3D Stargazer Lilies framing the isometric calendar & Roblox couple!
+  // Attach top-right lily to the calendar's own rotating buffers so it moves with the calendar!
   const topRightLilyPos = cardRig.pt([CARD.hw - 0.06, CARD.hh - 0.06, CARD.depth * 0.5 + 0.08]);
+  const pStart = PTS.length, hStart = HAIR.length, sStart = surfSamples.length;
   addStargazerLily(topRightLilyPos, cardRig.dir([0.16, 0.14, 0.97]), 0.44, 0.42, 2400, 200);
+  const lilyPts = PTS.splice(pStart);
+  for (let i = 0; i < lilyPts.length; i++) CARD_PTS.push(lilyPts[i]);
+  const lilyHair = HAIR.splice(hStart);
+  for (let i = 0; i < lilyHair.length; i++) CARD_HAIR.push(lilyHair[i]);
+  surfSamples.splice(sStart);
+
   addStargazerLily([-2.12, -1.12, 0.42], [-0.22, -0.08, 0.97], 0.40, 1.15, 2100, 175);
   addStargazerLily([-0.34, -1.04, 0.42], [0.06, -0.10, 0.99], 0.36, 0.78, 1800, 150);
 
   addCelebrationHearts();
 
-  // Initialize isometric 3D calendar (also appends extruded rose-gold/burgundy side walls to PTS!)
+  // Initialize isometric 3D calendar (extruded rose-gold/burgundy side & back walls go into CARD_PTS!)
   initCard3DGeometry();
 
   // Subtle silk connection threads
@@ -1548,7 +1567,14 @@ function startScene() {
     made++;
   }
 
-  B = { pts: makeBuf(PTS), hair: makeBuf(HAIR), conn: makeBuf(CONN) };
+  B = {
+    pts: makeBuf(PTS),
+    hair: makeBuf(HAIR),
+    conn: makeBuf(CONN),
+    cardShell: makeBuf(CARD_PTS),
+    cardHair: makeBuf(CARD_HAIR),
+  };
+  const ID_R = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
   let t = 0, introClock = 0, last = performance.now();
   const veil = document.getElementById('introVeil');
@@ -1569,33 +1595,40 @@ function startScene() {
     orbit.ry += (orbit.try - orbit.ry) * 0.08;
     orbit.zoom += (orbit.tzoom - orbit.zoom) * 0.09;
 
-    const ay = Math.sin(t * 0.20) * 0.042 + mouse.x * 0.12 + orbit.ry;
-    const ax = Math.sin(t * 0.16 + 1.0) * 0.020 + mouse.y * 0.06 + orbit.rx;
+    const asp = cv.width / cv.height;
+    const isPortrait = asp < 0.85;
+    const ay = (isPortrait ? 0.28 : 0.0) + Math.sin(t * 0.20) * 0.042 + mouse.x * 0.12 + orbit.ry;
+    const ax = (isPortrait ? -0.05 : 0.0) + Math.sin(t * 0.16 + 1.0) * 0.020 + mouse.y * 0.06 + orbit.rx;
     const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
     const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
 
-    const asp = cv.width / cv.height;
-    const uFVal = Math.min(7.4 / 1.74, 7.4 * asp / 2.38) * orbit.zoom * (0.88 + 0.12 * introProg);
-    cam.R = R; cam.uF = uFVal; cam.asp = asp;
+    const horizSpan = isPortrait ? 1.24 : 2.38;
+    const uFVal = Math.min(7.4 / 1.74, 7.4 * asp / horizSpan) * orbit.zoom * (0.88 + 0.12 * introProg);
+    const camOffX = isPortrait ? -CARD.cx * 0.96 : 0.0;
+    const camOffY = isPortrait ? -0.04 : 0.0;
+    const mobilePsBoost = isPortrait ? Math.sqrt(2.38 / horizSpan) : 1.0;
+    cam.R = R; cam.uF = uFVal; cam.asp = asp; cam.offX = camOffX; cam.offY = camOffY;
 
     gl.depthMask(true);
-    gl.clearColor(0, 0, 0, 1);
+    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
 
-    gl.uniformMatrix3fv(U.uR, false, R);
     gl.uniform1f(U.uT, t);
     gl.uniform1f(U.uAsp, asp);
     gl.uniform1f(U.uF, uFVal);
-    gl.uniform1f(U.uPs, Math.max(2.3, Math.min(cv.height, cv.width * 1.1) / 860 * 3.55) * Math.sqrt(orbit.zoom));
+    gl.uniform2f(U.uCamOff, camOffX, camOffY);
+    gl.uniform1f(U.uPs, Math.max(2.3, Math.min(cv.height, cv.width * 1.1) / 860 * 3.55) * mobilePsBoost * Math.sqrt(orbit.zoom));
     gl.uniform1f(U.uHair, 1.0 + 0.32 * Math.sin(t * 0.55));
     gl.uniform1f(U.uIntro, introProg);
     gl.uniform1f(U.uCeleb, celebVal);
 
-    // Pass 1A: Real 3D Roblox Couple, Lantern, Heart Bubble, 3D Title, 3D Lilies & Card 3D Rim
+    // Pass 1A: Static 3D Roblox Couple, Lantern, Heart Bubble, 3D Title & Bottom 3D Lilies
     gl.disable(gl.BLEND);
     gl.depthMask(true);
+    gl.uniformMatrix3fv(U.uR, false, ID_R);
+    gl.uniform3f(U.uPivot, 0, 0, 0);
     gl.uniform1f(U.uMode, 0.0);
     gl.uniform1f(U.uRound, 1.0);
     gl.uniform1f(U.uAlpha, 1.0);
@@ -1603,27 +1636,39 @@ function startScene() {
     bindBuf(B.pts.b);
     gl.drawArrays(gl.POINTS, 0, B.pts.n);
 
-    // Pass 1B: Crisp Isometric 3D Point-Cloud Calendar Front Face
+    // Pass 1B: Rotating 3D Calendar (Side/Back Walls, Top-Right Lily & Front Face) around its own center
+    gl.uniformMatrix3fv(U.uR, false, R);
+    gl.uniform3f(U.uPivot, CARD.cx, CARD.cy, CARD.cz);
+    bindBuf(B.cardShell.b);
+    gl.drawArrays(gl.POINTS, 0, B.cardShell.n);
     bindBuf(cardBuf);
     gl.drawArrays(gl.POINTS, 0, cardCount);
 
-    // Pass 2: Subtle silk connection threads
+    // Pass 2: Subtle silk connection threads (static scene)
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
+    gl.uniformMatrix3fv(U.uR, false, ID_R);
+    gl.uniform3f(U.uPivot, 0, 0, 0);
     gl.uniform1f(U.uMode, 1.0);
     gl.uniform1f(U.uRound, 0.0);
     gl.uniform1f(U.uAlpha, 0.15);
     bindBuf(B.conn.b);
     gl.drawArrays(gl.LINES, 0, B.conn.n);
 
-    // Pass 3: Luminous frosty-white lily edge hairline fringe
+    // Pass 3A: Luminous frosty-white lily edge hairline fringe (static lilies)
     gl.uniform1f(U.uMode, 2.0);
     gl.uniform1f(U.uRound, 0.0);
     gl.uniform1f(U.uAlpha, 0.78);
     gl.uniform1f(U.uBias, 0.005);
     bindBuf(B.hair.b);
     gl.drawArrays(gl.LINES, 0, B.hair.n);
+
+    // Pass 3B: Luminous frosty-white lily edge hairline fringe (calendar corner lily)
+    gl.uniformMatrix3fv(U.uR, false, R);
+    gl.uniform3f(U.uPivot, CARD.cx, CARD.cy, CARD.cz);
+    bindBuf(B.cardHair.b);
+    gl.drawArrays(gl.LINES, 0, B.cardHair.n);
 
     requestAnimationFrame(frameLoop);
   }

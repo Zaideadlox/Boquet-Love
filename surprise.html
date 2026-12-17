@@ -2,19 +2,26 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>A Little Surprise ♡ — 3D Point-Lines</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500;1,600;1,700&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,400;1,9..144,100,500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
     height: 100%;
-    background: #000;
+    height: 100dvh;
+    background:
+      radial-gradient(ellipse 72% 64% at 50% 48%, rgba(20, 8, 22, 0.24) 0%, rgba(12, 5, 16, 0.40) 100%),
+      url('./backgrounds/bg-surprise.jpg') center / cover no-repeat,
+      #1b0a18;
     overflow: hidden;
+    overscroll-behavior: none;
     user-select: none;
-    font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     color: #fff3f6;
   }
   canvas#gl {
@@ -33,7 +40,7 @@
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: #000;
+    background: radial-gradient(circle at 50% 50%, #3b1628 0%, #220b18 58%, #150712 100%);
     opacity: 1;
     pointer-events: none;
     transition: opacity 0.95s cubic-bezier(.4,0,.2,1);
@@ -43,12 +50,12 @@
   /* Top romantic stage heading */
   .stage-head {
     position: fixed;
-    top: clamp(22px, 5vh, 52px);
+    top: calc(env(safe-area-inset-top, 0px) + clamp(16px, 4.2dvh, 48px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 12;
     text-align: center;
-    width: min(580px, 92vw);
+    width: min(560px, 90vw);
     pointer-events: none;
     transition: opacity 0.65s ease, transform 0.65s cubic-bezier(.22,1,.36,1);
   }
@@ -57,20 +64,21 @@
     transform: translateX(-50%) translateY(-14px);
   }
   .stage-title {
-    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-family: 'Fraunces', Georgia, serif;
     font-style: italic;
-    font-weight: 700;
-    font-size: clamp(32px, 6.2vw, 52px);
-    line-height: 1.12;
+    font-weight: 500;
+    font-variation-settings: 'SOFT' 100, 'opsz' 72;
+    font-size: clamp(30px, 5.8vw, 48px);
+    line-height: 1.14;
     color: #fff6f8;
     text-shadow: 0 3px 24px rgba(215, 62, 110, 0.72), 0 0 42px rgba(255, 168, 198, 0.35);
   }
   .stage-sub {
     margin-top: 8px;
-    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-family: 'Newsreader', Georgia, serif;
     font-style: italic;
-    font-weight: 600;
-    font-size: clamp(18px, 3.4vw, 24px);
+    font-weight: 400;
+    font-size: clamp(17px, 3.1vw, 22px);
     color: #fddce7;
     text-shadow: 0 2px 16px rgba(175, 42, 82, 0.65);
   }
@@ -95,7 +103,7 @@
   .wish-bar {
     position: fixed;
     left: 50%;
-    bottom: clamp(28px, 6.5vh, 64px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(22px, 5.5dvh, 60px));
     transform: translateX(-50%) translateY(16px);
     z-index: 14;
     opacity: 0;
@@ -112,10 +120,11 @@
     background: linear-gradient(135deg, rgba(180, 48, 90, 0.88), rgba(124, 24, 56, 0.92));
     color: #fff8fa;
     font-family: inherit;
-    font-size: 14.5px;
+    font-size: 15px;
     font-weight: 700;
     letter-spacing: 0.35px;
-    padding: 12px 26px;
+    min-height: 46px;
+    padding: 12px 28px;
     border-radius: 999px;
     cursor: pointer;
     box-shadow: 0 12px 32px rgba(180, 38, 82, 0.52), inset 0 1px 0 rgba(255, 232, 240, 0.35);
@@ -128,14 +137,14 @@
   .blow-panel {
     position: fixed;
     left: 50%;
-    bottom: clamp(20px, 4.5vh, 46px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 3.8dvh, 42px));
     transform: translateX(-50%) translateY(24px);
     z-index: 15;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 14px;
-    width: min(440px, 92vw);
+    gap: 12px;
+    width: min(420px, 92vw);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.6s ease, transform 0.65s cubic-bezier(.22,1,.36,1);
@@ -252,15 +261,16 @@
   .gift-hint {
     position: fixed;
     left: 50%;
-    bottom: clamp(22px, 5vh, 46px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(20px, 4.5dvh, 44px));
     transform: translateX(-50%) translateY(14px);
     z-index: 16;
-    font-size: clamp(12.5px, 2.8vw, 14px);
+    font-size: clamp(12.5px, 3.2vw, 14px);
     font-weight: 600;
-    letter-spacing: 0.55px;
-    color: rgba(254, 214, 228, 0.88);
+    letter-spacing: 0.45px;
+    color: rgba(254, 214, 228, 0.90);
     text-shadow: 0 2px 16px rgba(190, 42, 86, 0.72);
-    white-space: nowrap;
+    max-width: 90vw;
+    text-align: center;
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.6s ease, transform 0.6s ease;
@@ -277,36 +287,84 @@
   .gift-bar {
     position: fixed;
     left: 50%;
-    bottom: clamp(18px, 4vh, 40px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 3.4dvh, 34px));
     transform: translateX(-50%) translateY(18px);
     z-index: 16;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: min(440px, 92vw);
+    text-align: center;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.65s ease, transform 0.65s cubic-bezier(.22,1,.36,1);
+    transition: opacity 0.75s ease, transform 0.75s cubic-bezier(.22,1,.36,1);
   }
   .gift-bar.show {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
     pointer-events: auto;
   }
+  .gift-ask {
+    font-family: 'Fraunces', Georgia, serif;
+    font-style: italic;
+    font-weight: 500;
+    font-variation-settings: 'SOFT' 100, 'opsz' 48;
+    font-size: clamp(21px, 5.2vw, 30px);
+    line-height: 1.22;
+    color: #fff2f6;
+    text-shadow: 0 2px 22px rgba(210, 44, 96, 0.85), 0 0 12px rgba(255, 224, 190, 0.45);
+  }
   .gift-link {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 7px;
-    padding: 11px 22px;
+    min-height: 46px;
+    padding: 12px 28px;
     border-radius: 999px;
     text-decoration: none;
     font-family: inherit;
-    font-size: 13.5px;
+    font-size: 14.5px;
     font-weight: 700;
-    border: 1.5px solid rgba(255, 216, 228, 0.45);
+    letter-spacing: 0.3px;
+    border: 1.5px solid rgba(255, 222, 232, 0.58);
     color: #fff8fa;
-    background: rgba(44, 14, 26, 0.78);
+    background: linear-gradient(135deg, rgba(196, 40, 86, 0.92), rgba(132, 22, 58, 0.94));
     backdrop-filter: blur(10px);
-    box-shadow: 0 10px 26px rgba(150, 28, 68, 0.45);
-    transition: transform 0.22s cubic-bezier(.34,1.56,.64,1);
+    box-shadow: 0 10px 28px rgba(176, 30, 76, 0.56), 0 0 18px rgba(255, 160, 192, 0.25);
+    transition: transform 0.22s cubic-bezier(.34,1.56,.64,1), box-shadow 0.22s ease;
   }
-  .gift-link:hover { transform: translateY(-2px) scale(1.03); }
+  .gift-link:hover {
+    transform: translateY(-2px) scale(1.04);
+    box-shadow: 0 14px 34px rgba(206, 38, 90, 0.7), 0 0 22px rgba(255, 184, 210, 0.38);
+  }
+
+  .date-curtain {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle at 50% 50%, #35152c 0%, #1e0c1c 58%, #14081a 100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.75s cubic-bezier(.4,0,.2,1);
+  }
+  .date-curtain.show { opacity: 1; pointer-events: auto; }
+  .date-curtain-text {
+    font-family: 'Fraunces', Georgia, serif;
+    font-style: italic;
+    font-weight: 500;
+    font-variation-settings: 'SOFT' 100, 'opsz' 48;
+    font-size: clamp(25px, 4.8vw, 36px);
+    color: #fff0f4;
+    text-shadow: 0 2px 24px rgba(210, 44, 88, 0.78);
+    transform: translateY(10px);
+    opacity: 0;
+    transition: opacity 0.55s ease 0.15s, transform 0.55s ease 0.15s;
+  }
+  .date-curtain.show .date-curtain-text { opacity: 1; transform: translateY(0); }
 </style>
 </head>
 <body>
@@ -355,10 +413,14 @@
     <button class="mic-toggle" id="micToggle" type="button">Aktifkan Mikrofon untuk Meniup 🎙️</button>
   </div>
 
-  <!-- Stage 5: Tap 3D Gift Box hint + minimal Bouquet link after 3D letter emerges -->
+  <!-- Stage 5: Tap 3D Gift Box hint + romantic date invitation after 3D letter emerges -->
   <div class="gift-hint" id="giftHint">Tap kotak hadiah 3D di sebelah kue untuk membukanya ♡</div>
   <div class="gift-bar" id="giftBar">
-    <a class="gift-link" href="./lilies.html">Lihat Bouquet Lily ♡</a>
+    <div class="gift-ask">Apakah kamu mau jalan sama aku? ♡</div>
+    <a class="gift-link" id="planDateLink" href="./plan-date.html">Iya, ayo jalan! ♡</a>
+  </div>
+  <div class="date-curtain" id="dateCurtain">
+    <div class="date-curtain-text">Yuk kita rencanakan hari kita… ♡</div>
   </div>
 
 <script>
@@ -366,7 +428,7 @@
 
 const TAU = Math.PI * 2;
 const cv = document.getElementById('gl');
-const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+const gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
 if (!gl) throw new Error('WebGL unavailable');
 
 let _s = 20261219;
@@ -771,24 +833,44 @@ function add3DLoveLetter() {
   ctx.lineWidth = 2.5;
   ctx.strokeRect(38, 38, cW - 76, cH - 76);
 
-  // Crisp romantic typography
+  // Editorial stationery typography: Plus Jakarta Sans + Fraunces + Newsreader + Caveat
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  const drawTrackedText = (txt, cx, y, spacing) => {
+    const chars = Array.from(txt);
+    const widths = chars.map(ch => ctx.measureText(ch).width);
+    const total = widths.reduce((a, b) => a + b, 0) + spacing * Math.max(0, chars.length - 1);
+    let x = cx - total * 0.5;
+    ctx.textAlign = 'left';
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], x, y);
+      x += widths[i] + spacing;
+    }
+    ctx.textAlign = 'center';
+  };
 
-  ctx.fillStyle = '#9c234b';
-  ctx.font = '700 22px "Quicksand", sans-serif';
-  ctx.fillText('♡  A LITTLE GIFT FOR YOU  ♡', cW * 0.5, 92);
+  ctx.fillStyle = '#9e4361';
+  ctx.font = '600 17px "Plus Jakarta Sans", sans-serif';
+  drawTrackedText('A LITTLE GIFT FOR YOU', cW * 0.5, 92, 4.2);
 
-  ctx.fillStyle = '#4c1125';
-  ctx.font = 'italic 700 66px "Cormorant Garamond", Georgia, serif';
-  ctx.fillText('Untuk Aulia ♡', cW * 0.5, 178);
+  ctx.fillStyle = '#401424';
+  ctx.font = 'italic 500 62px "Fraunces", Georgia, serif';
+  ctx.fillText('Untuk Aulia', cW * 0.5, 174);
 
-  // Ornamental divider
-  ctx.strokeStyle = 'rgba(176, 56, 96, 0.45)';
-  ctx.lineWidth = 2.5;
+  // Delicate stationery divider with center diamond
+  ctx.strokeStyle = 'rgba(168, 72, 104, 0.48)';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(cW * 0.24, 232); ctx.lineTo(cW * 0.76, 232);
+  ctx.moveTo(cW * 0.26, 232); ctx.lineTo(cW * 0.465, 232);
+  ctx.moveTo(cW * 0.535, 232); ctx.lineTo(cW * 0.74, 232);
   ctx.stroke();
+  ctx.fillStyle = 'rgba(168, 72, 104, 0.68)';
+  ctx.beginPath();
+  ctx.moveTo(cW * 0.5, 226); ctx.lineTo(cW * 0.5 + 6, 232);
+  ctx.lineTo(cW * 0.5, 238); ctx.lineTo(cW * 0.5 - 6, 232);
+  ctx.closePath();
+  ctx.fill();
 
   const lines = [
     'Semoga semua doa dan harapan baik',
@@ -801,17 +883,17 @@ function add3DLoveLetter() {
     'dari pertemuan pertama kita',
     'sampai seterusnya.',
   ];
-  ctx.fillStyle = '#380e1d';
-  ctx.font = 'italic 700 37px "Cormorant Garamond", Georgia, serif';
+  ctx.fillStyle = '#331722';
+  ctx.font = '500 32px "Newsreader", Georgia, serif';
   let yPos = 294;
   for (const ln of lines) {
     if (ln) ctx.fillText(ln, cW * 0.5, yPos);
-    yPos += ln ? 50 : 24;
+    yPos += ln ? 48 : 26;
   }
 
-  ctx.fillStyle = '#9b1f48';
-  ctx.font = 'italic 700 50px "Cormorant Garamond", Georgia, serif';
-  ctx.fillText('— Zaidan ♡', cW * 0.5, 766);
+  ctx.fillStyle = '#8e2248';
+  ctx.font = '600 58px "Caveat", cursive';
+  ctx.fillText('— Zaidan', cW * 0.5, 764);
 
   // Small crimson wax heart emblem at bottom
   ctx.fillStyle = '#c42454';
@@ -824,26 +906,41 @@ function add3DLoveLetter() {
 
   const img = ctx.getImageData(0, 0, cW, cH).data;
   const hw = 0.96, hh = 1.12, rCorner = 0.10;
-  const GX = 212, GY = 244;
+  const GX = 340, GY = 392;
 
-  // Stratified jittered front face -> crystal-clear 3D point-cloud letter!
+  // High-density front face with zero-jitter ink & slight Z-lift so text is crystal-clear!
   for (let iy = 0; iy < GY; iy++) {
     for (let ix = 0; ix < GX; ix++) {
-      const u = (ix + 0.5 + rnd(-0.26, 0.26)) / GX;
-      const v = (iy + 0.5 + rnd(-0.26, 0.26)) / GY;
+      const u0 = (ix + 0.5) / GX;
+      const v0 = (iy + 0.5) / GY;
+      const px0 = clamp(Math.floor(u0 * cW), 0, cW - 1);
+      const py0 = clamp(Math.floor(v0 * cH), 0, cH - 1);
+      const idx0 = (py0 * cW + px0) * 4;
+      const lum0 = (0.30 * img[idx0] + 0.59 * img[idx0 + 1] + 0.11 * img[idx0 + 2]) / 255;
+      const ink0 = clamp((0.91 - lum0) / 0.42, 0, 1);
+
+      // Keep ink & border razor-sharp (no jitter); softly jitter ivory paper for organic cardstock feel
+      const jit = ink0 > 0.04 ? 0.0 : 0.14;
+      const u = clamp(u0 + rnd(-jit, jit) / GX, 0, 0.9999);
+      const v = clamp(v0 + rnd(-jit, jit) / GY, 0, 0.9999);
       const lx = (u - 0.5) * 2 * hw;
       const ly = (0.5 - v) * 2 * hh;
       const dx = Math.max(0, Math.abs(lx) - (hw - rCorner));
       const dy = Math.max(0, Math.abs(ly) - (hh - rCorner));
       if (dx * dx + dy * dy > rCorner * rCorner) continue;
 
-      const dRim = Math.min(hw - Math.abs(lx), hh - Math.abs(ly));
-      const lz = 0.032 * Math.cos((u - 0.5) * Math.PI * 0.75) - 0.014 * (1 - smooth(0, 0.05, dRim));
       const px = clamp(Math.floor(u * cW), 0, cW - 1);
       const py = clamp(Math.floor(v * cH), 0, cH - 1);
       const idx = (py * cW + px) * 4;
-      const sh = (0.94 + 0.06 * (1 - v * 0.4)) * rnd(0.97, 1.03);
-      const col = [(img[idx] / 255) * sh, (img[idx + 1] / 255) * sh, (img[idx + 2] / 255) * sh];
+      const r = img[idx] / 255, g = img[idx + 1] / 255, b = img[idx + 2] / 255;
+      const lum = 0.30 * r + 0.59 * g + 0.11 * b;
+      const ink = clamp((0.91 - lum) / 0.42, 0, 1);
+
+      const dRim = Math.min(hw - Math.abs(lx), hh - Math.abs(ly));
+      // Subtle Z-lift on ink ensures typography always wins the depth test over adjacent cardstock dots!
+      const lz = 0.028 * Math.cos((u - 0.5) * Math.PI * 0.75) - 0.014 * (1 - smooth(0, 0.05, dRim)) + 0.010 * ink;
+      const sh = ink > 0.05 ? 1.0 : (0.95 + 0.05 * (1 - v * 0.35)) * rnd(0.985, 1.015);
+      const col = [r * sh, g * sh, b * sh];
       put(PTS, [lx, ly, lz], col, [0, 0, 0], rand(), 42.0);
     }
   }
@@ -1020,20 +1117,20 @@ void main(){
       // Mini 3D Stargazer Lily rising right beside the 3D love letter!
       float e = smoothstep(0.15, 1.0, uGiftOpen);
       vec3 startC = vec3(-1.18, -0.34, 0.46);
-      vec3 endC = vec3(0.86, -0.82, 1.12);
-      p = mix(startC, endC, e) + (p - startC) * (0.25 + 0.95 * e);
-      p.y += 0.035 * sin(uT * 2.2) * e;
+      vec3 endC = vec3(0.78, -0.52, 1.68);
+      p = mix(startC, endC, e) + (p - startC) * (0.25 + 0.82 * e);
+      p.y += 0.030 * sin(uT * 2.2) * e;
       alphaMul = e;
     } else if (flag >= 41.5) {
-      // REAL 3D WEBGL LOVE LETTER rising out of the Gift Box into Center Stage!
+      // REAL 3D WEBGL LOVE LETTER rising out of the Gift Box cleanly in front of the table!
       float e = smoothstep(0.16, 1.0, uGiftOpen);
-      float sc = 0.16 + 0.84 * e;
+      float sc = 0.16 + 0.70 * e;
       vec3 startC = vec3(-1.18, -0.36, 0.46);
-      vec3 endC = vec3(0.0, -0.14, 0.98);
+      vec3 endC = vec3(0.0, 0.14, 1.56);
       p = mix(startC, endC, e) + p * sc;
-      p += 0.004 * flow(p, uT);
-      p.y += 0.025 * sin(uT * 1.8) * e;
+      p.y += 0.020 * sin(uT * 1.8) * e;
       alphaMul = smoothstep(0.12, 0.42, uGiftOpen);
+      psMul = 0.76;
     } else {
       float mob = 1.0 - 0.72 * clamp(flag, 0.0, 1.0);
       p += (0.016 * mob) * flow(p, uT);
@@ -1258,8 +1355,9 @@ function isOverGiftBox(clientX, clientY) {
   if (stage !== 5 || giftTarget > 0.5) return false;
   const c = project3D([GIFT_POS[0], GIFT_POS[1] + 0.04, GIFT_POS[2]]);
   const edge = project3D([GIFT_POS[0] + 0.36, GIFT_POS[1] + 0.40, GIFT_POS[2]]);
-  const rx = Math.max(58, Math.abs(edge[0] - c[0]));
-  const ry = Math.max(58, Math.abs(edge[1] - c[1]));
+  const minR = W < 768 ? 78 : 58;
+  const rx = Math.max(minR, Math.abs(edge[0] - c[0]) * 1.15);
+  const ry = Math.max(minR, Math.abs(edge[1] - c[1]) * 1.15);
   const dx = (clientX - c[0]) / rx, dy = (clientY - c[1]) / ry;
   return dx * dx + dy * dy <= 1.0;
 }
@@ -1271,30 +1369,67 @@ function openGift3D() {
   giftHint.classList.remove('show');
   stageHead.classList.add('hide');
   orbit.trx = 0; orbit.try = 0; orbit.tzoom = 1.0;
-  setTimeout(() => giftBar.classList.add('show'), 1100);
+  setTimeout(() => giftBar.classList.add('show'), 1400);
 }
 
-// Orbit / parallax camera controls + direct 3D Gift Box tap
+const planDateLink = document.getElementById('planDateLink');
+const dateCurtain = document.getElementById('dateCurtain');
+if (planDateLink && dateCurtain) {
+  planDateLink.addEventListener('click', e => {
+    e.preventDefault();
+    dateCurtain.classList.add('show');
+    setTimeout(() => { window.location.href = './plan-date.html'; }, 820);
+  });
+}
+
+// Orbit / parallax camera controls + direct 3D Gift Box tap + 2-finger pinch zoom
 const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 const orbit = { rx: 0, ry: 0, trx: 0, try: 0, zoom: 1.0, tzoom: 1.0, drag: false, lx: 0, ly: 0, downX: 0, downY: 0, moved: false };
+const activePointers = new Map();
+let pinchStartDist = 0, pinchStartZoom = 1.0;
+
 cv.addEventListener('pointerdown', e => {
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 2) {
+    const pts = Array.from(activePointers.values());
+    pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    pinchStartZoom = orbit.tzoom;
+    orbit.drag = false;
+    orbit.moved = true;
+    return;
+  }
   orbit.drag = true;
   orbit.lx = e.clientX; orbit.ly = e.clientY;
   orbit.downX = e.clientX; orbit.downY = e.clientY;
   orbit.moved = false;
 });
 addEventListener('pointerup', e => {
-  const wasClick = orbit.drag && !orbit.moved && Math.hypot(e.clientX - orbit.downX, e.clientY - orbit.downY) < 12;
+  activePointers.delete(e.pointerId);
+  const tapThresh = e.pointerType === 'touch' ? 18 : 12;
+  const wasClick = orbit.drag && !orbit.moved && Math.hypot(e.clientX - orbit.downX, e.clientY - orbit.downY) < tapThresh;
   orbit.drag = false;
   if (wasClick && isOverGiftBox(e.clientX, e.clientY)) openGift3D();
 });
+addEventListener('pointercancel', e => {
+  activePointers.delete(e.pointerId);
+  orbit.drag = false;
+});
 addEventListener('pointermove', e => {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+  if (activePointers.size === 2 && pinchStartDist > 10) {
+    const pts = Array.from(activePointers.values());
+    const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    orbit.tzoom = clamp(pinchStartZoom * (d / pinchStartDist), 0.72, 1.85);
+    return;
+  }
   if (orbit.drag) {
-    if (Math.hypot(e.clientX - orbit.downX, e.clientY - orbit.downY) > 6) orbit.moved = true;
+    if (Math.hypot(e.clientX - orbit.downX, e.clientY - orbit.downY) > 8) orbit.moved = true;
     orbit.try = clamp(orbit.try + (e.clientX - orbit.lx) * 0.005, -0.85, 0.85);
     orbit.trx = clamp(orbit.trx + (e.clientY - orbit.ly) * 0.004, -0.35, 0.38);
     orbit.lx = e.clientX; orbit.ly = e.clientY;
-  } else {
+  } else if (e.pointerType !== 'touch') {
     mouse.tx = e.clientX / W * 2 - 1;
     mouse.ty = e.clientY / H * 2 - 1;
     const hov = isOverGiftBox(e.clientX, e.clientY);
@@ -1380,23 +1515,28 @@ function frameLoop(now) {
   orbit.ry += (orbit.try - orbit.ry) * 0.08;
   orbit.zoom += (orbit.tzoom - orbit.zoom) * 0.09;
 
+  const asp = cv.width / cv.height;
+  const isPortrait = asp < 0.85;
+
   // Stage 1 cinematic camera approach + Stage 5 subtle glance toward Gift Box (re-centers as 3D letter rises!)
   const approach = stage === 1 ? smooth(0.0, 2.4, stageTime) : 1.0;
   const camApproachZoom = mix(0.58, 1.0, approach);
-  const giftPanY = (stage === 5) ? 0.24 * smooth(0.0, 1.4, stageTime) * (1.0 - giftOpen) : 0.0;
-  const camY = mix(0.05, 0.20, approach) + (stage === 3 ? 0.14 : 0.0) - 0.12 * giftOpen;
+  const giftPanY = (stage === 5) ? (isPortrait ? 0.30 : 0.24) * smooth(0.0, 1.4, stageTime) * (1.0 - giftOpen) : 0.0;
+  const camY = mix(0.05, 0.20, approach) + (stage === 3 ? 0.14 : 0.0) - (isPortrait ? 0.02 : 0.12) * giftOpen;
 
   const ay = Math.sin(t * 0.22) * 0.055 * (1 - 0.5 * giftOpen) + mouse.x * 0.14 + orbit.ry + giftPanY;
   const ax = 0.14 * (1 - 0.65 * giftOpen) + Math.sin(t * 0.16 + 1.0) * 0.025 + mouse.y * 0.07 + orbit.rx;
   const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
   const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
 
-  const asp = cv.width / cv.height;
-  const uFVal = Math.min(7.4 / 1.78, 7.4 * asp / 2.25) * orbit.zoom * camApproachZoom;
+  // Mobile-first portrait framing: fill ~88% of phone width when the 3D letter opens!
+  const horizSpan = isPortrait ? mix(1.58, 1.16, giftOpen) : 2.25;
+  const uFVal = Math.min(7.4 / 1.78, 7.4 * asp / horizSpan) * orbit.zoom * camApproachZoom;
+  const mobilePsBoost = isPortrait ? Math.sqrt(2.25 / horizSpan) : 1.0;
   cam.R = R; cam.uF = uFVal; cam.asp = asp; cam.camY = camY;
 
   gl.depthMask(true);
-  gl.clearColor(0, 0, 0, 1);
+  gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
@@ -1405,7 +1545,7 @@ function frameLoop(now) {
   gl.uniform1f(U.uT, t);
   gl.uniform1f(U.uAsp, asp);
   gl.uniform1f(U.uF, uFVal);
-  gl.uniform1f(U.uPs, Math.max(2.1, Math.min(cv.height, cv.width * 1.1) / 860 * 3.35) * Math.sqrt(orbit.zoom));
+  gl.uniform1f(U.uPs, Math.max(2.1, Math.min(cv.height, cv.width * 1.1) / 860 * 3.35) * mobilePsBoost * Math.sqrt(orbit.zoom));
   gl.uniform1f(U.uHair, 1.0 + 0.34 * Math.sin(t * 0.55));
   gl.uniform1f(U.uBlow, blowPower);
   gl.uniform1f(U.uMagic, magicVal);
@@ -1429,7 +1569,7 @@ function frameLoop(now) {
 
   // Pass 2: Subtle silk connection threads
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
   gl.uniform1f(U.uMode, 1.0);
   gl.uniform1f(U.uRound, 0.0);
@@ -1457,8 +1597,17 @@ function startScene() {
   last = performance.now();
   requestAnimationFrame(frameLoop);
 }
-if (document.fonts && document.fonts.ready) {
-  Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 600))]).then(startScene);
+if (document.fonts && document.fonts.load) {
+  Promise.race([
+    Promise.all([
+      document.fonts.load('600 17px "Plus Jakarta Sans"'),
+      document.fonts.load('italic 500 62px "Fraunces"'),
+      document.fonts.load('500 32px "Newsreader"'),
+      document.fonts.load('600 58px "Caveat"'),
+      document.fonts.ready,
+    ]),
+    new Promise(r => setTimeout(r, 1800)),
+  ]).then(startScene);
 } else {
   startScene();
 }

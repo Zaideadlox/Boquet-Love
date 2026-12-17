@@ -2,21 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Stargazer Lily Bouquet — Point-Lines</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  html,body{margin:0;height:100%;background:#000;overflow:hidden;user-select:none}
-  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}
+  html,body{
+    margin:0;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    background:
+      radial-gradient(ellipse 70% 66% at 50% 48%, rgba(18, 8, 26, 0.24) 0%, rgba(10, 5, 18, 0.42) 100%),
+      url('./backgrounds/bg-lilies.jpg') center / cover no-repeat,
+      #1a0b1d;
+  }
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
   canvas:active{cursor:grabbing}
   canvas.bow-hover{cursor:pointer}
 
   .ribbon-hint{
     position:fixed;
     left:50%;
-    bottom:clamp(14px, 3vh, 30px);
+    bottom:calc(env(safe-area-inset-bottom, 0px) + clamp(14px, 3dvh, 30px));
     transform:translateX(-50%);
     z-index:10;
     display:inline-flex;
@@ -53,7 +59,7 @@
     display:flex;
     align-items:center;
     justify-content:center;
-    background:#000;
+    background:radial-gradient(circle at 50% 50%, #38142b 0%, #200b1a 58%, #150714 100%);
     opacity:0;
     pointer-events:none;
     transition:opacity 0.75s cubic-bezier(.4,0,.2,1);
@@ -82,7 +88,7 @@
     position:fixed;
     inset:0;
     z-index:18;
-    background:radial-gradient(circle at 50% 50%, rgba(40, 5, 16, 0.96) 0%, #000 70%);
+    background:radial-gradient(circle at 50% 50%, #38142b 0%, #200b1a 58%, #150714 100%);
     opacity:1;
     pointer-events:none;
     transition:opacity 0.95s cubic-bezier(.4,0,.2,1);
@@ -104,7 +110,7 @@
 
 const TAU = Math.PI * 2;
 const cv = document.getElementById('gl');
-const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+const gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
 if (!gl) throw new Error('WebGL unavailable');
 
 let _s = 20261216;
@@ -1654,8 +1660,11 @@ function frameLoop(now) {
   }
 
   const asp = cv.width / cv.height;
+  const isPortrait = asp < 0.85;
+  const horizSpan = isPortrait ? 1.72 : 2.26;
   const introZoom = 0.84 + 0.16 * introProg;
-  const uFVal = Math.min(7.4 / 2.68, 7.4 * asp / 2.26) * orbit.zoom * introZoom;
+  const uFVal = Math.min(7.4 / 2.68, 7.4 * asp / horizSpan) * orbit.zoom * introZoom;
+  const mobilePsBoost = isPortrait ? Math.sqrt(2.26 / horizSpan) : 1.0;
   cam.R = R; cam.uF = uFVal; cam.asp = asp;
 
   // Ribbon hover glow & click-to-memories 3D untie transition timeline
@@ -1675,7 +1684,7 @@ function frameLoop(now) {
   }
 
   gl.depthMask(true);
-  gl.clearColor(0, 0, 0, 1);
+  gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
@@ -1684,7 +1693,7 @@ function frameLoop(now) {
   gl.uniform1f(U.uT, t);
   gl.uniform1f(U.uAsp, asp);
   gl.uniform1f(U.uF, uFVal);
-  gl.uniform1f(U.uPs, Math.max(2.0, Math.min(cv.height, cv.width * 1.1) / 860 * 3.1) * Math.sqrt(orbit.zoom));
+  gl.uniform1f(U.uPs, Math.max(2.0, Math.min(cv.height, cv.width * 1.1) / 860 * 3.1) * mobilePsBoost * Math.sqrt(orbit.zoom));
   gl.uniform1f(U.uHair, 1.0 + 0.35 * Math.sin(t * 0.55));
   gl.uniform1f(U.uBowHov, trans.bowHover);
   gl.uniform1f(U.uRibbon, ribbonProg);
@@ -1703,7 +1712,7 @@ function frameLoop(now) {
 
   // Pass 2: Subtle background silk connection threads
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
   gl.uniform1f(U.uMode, 1.0);
   gl.uniform1f(U.uRound, 0.0);

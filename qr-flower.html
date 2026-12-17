@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Bloom QR ♡ — 3D Floral Vase to QR</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,9 +11,16 @@
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
     height: 100%;
-    background: #000;
+    height: 100dvh;
+    background:
+      radial-gradient(ellipse 68% 64% at 50% 48%, rgba(16, 6, 20, 0.30) 0%, rgba(10, 4, 14, 0.44) 100%),
+      url('./backgrounds/bg-qr.jpg') center / cover no-repeat,
+      #180917;
     overflow: hidden;
+    overscroll-behavior: none;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
     color: #fff3f5;
   }
@@ -92,76 +99,6 @@
     background: linear-gradient(180deg, #f8a4bc, #c43658);
     box-shadow: 0 0 10px rgba(224, 72, 112, 0.8);
   }
-
-  .hud {
-    position: fixed;
-    left: 50%;
-    bottom: clamp(14px, 3vh, 26px);
-    transform: translateX(-50%);
-    z-index: 10;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    width: min(560px, 94vw);
-    pointer-events: none;
-  }
-  .url-row {
-    pointer-events: auto;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    width: min(440px, 90vw);
-    padding: 4px 6px 4px 12px;
-    border-radius: 999px;
-    background: rgba(24, 6, 14, 0.72);
-    border: 1px solid rgba(235, 175, 190, 0.25);
-    backdrop-filter: blur(8px);
-  }
-  .url-input {
-    flex: 1;
-    background: transparent;
-    border: none;
-    color: #fde8ee;
-    font-family: inherit;
-    font-size: 12.5px;
-    font-weight: 600;
-    outline: none;
-    min-width: 0;
-  }
-  .controls {
-    pointer-events: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 7px;
-    padding: 5px 10px;
-    border-radius: 999px;
-    background: rgba(24, 6, 14, 0.66);
-    border: 1px solid rgba(235, 175, 190, 0.22);
-    backdrop-filter: blur(8px);
-  }
-  .pill-btn {
-    border: none;
-    background: rgba(154, 38, 66, 0.88);
-    color: #fff7f9;
-    font-family: inherit;
-    font-size: 12.5px;
-    font-weight: 700;
-    letter-spacing: 0.3px;
-    padding: 6.5px 13px;
-    border-radius: 999px;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    transition: transform 0.2s ease, background 0.2s ease;
-  }
-  .pill-btn:hover { background: rgba(186, 48, 82, 0.98); transform: translateY(-1px); }
-  .pill-btn.ghost { background: rgba(255, 236, 240, 0.10); color: #f9d8e1; }
-  .pill-btn.ghost:hover { background: rgba(255, 236, 240, 0.20); }
 </style>
 </head>
 <body>
@@ -176,19 +113,6 @@
     <span class="angle-lbl">Side</span>
     <div class="angle-track"><div class="angle-fill" id="angleFill"></div></div>
     <span class="angle-lbl">Top</span>
-  </div>
-
-  <div class="hud">
-    <div class="url-row">
-      <input class="url-input" id="urlInput" type="text" aria-label="Target URL for Bloom QR" placeholder="https://your-site.com/envelope.html">
-      <button class="pill-btn" id="btnApplyUrl" type="button">Bloom QR</button>
-    </div>
-    <div class="controls">
-      <button class="pill-btn" id="btnToggleView" type="button">Top QR View ↻</button>
-      <a class="pill-btn ghost" href="./envelope.html">Envelope</a>
-      <a class="pill-btn ghost" href="./lilies.html">Bouquet ♡</a>
-      <a class="pill-btn ghost" href="./memories.html">Memories</a>
-    </div>
   </div>
 
 <script>
@@ -367,7 +291,7 @@ const QR = (() => {
 // ============================================================================
 const TAU = Math.PI * 2;
 const cv = document.getElementById('gl');
-const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+const gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
 if (!gl) throw new Error('WebGL unavailable');
 
 let _s = 20261222;
@@ -379,17 +303,235 @@ const mix = (a, b, t) => a + (b - a) * t;
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 const LIGHT1 = norm([-0.34, 0.72, 0.60]);
 const LIGHT2 = norm([0.52, 0.50, 0.68]);
 
+function frameBasis(center, axis) {
+  const Z = norm(axis);
+  let X = cross([0, 1, 0], Z);
+  if (Math.hypot(X[0], X[1], X[2]) < 1e-3) X = [1, 0, 0];
+  X = norm(X);
+  const Y = cross(Z, X);
+  return {
+    pt: p => [
+      center[0] + X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2],
+      center[1] + X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2],
+      center[2] + X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2],
+    ],
+    dir: p => [
+      X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2],
+      X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2],
+      X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2],
+    ],
+  };
+}
+
+function shade(n, baseCol, specAmt = 0.16, specPow = 20, amb = 0.40) {
+  const d1 = Math.max(0, dot3(n, LIGHT1));
+  const d2 = Math.max(0, dot3(n, LIGHT2));
+  const sh = (amb + 0.58 * d1 + 0.24 * d2) * rnd(0.92, 1.07);
+  const h = norm([LIGHT1[0], LIGHT1[1] + 0.5, LIGHT1[2] + 0.85]);
+  const sp = Math.pow(Math.max(0, dot3(n, h)), specPow) * specAmt;
+  return [baseCol[0] * sh + sp, baseCol[1] * sh + sp * 0.90, baseCol[2] * sh + sp * 0.86];
+}
+
 // Vertex layout (11 floats = 44 bytes):
 // aPos (3), aCol (3), aVec (3), aSF (2: seed, kind)
-// kind: 0 = 3D Blossom Head (stays bright & crisp in both Side & Top-Down QR views!)
-//       1 = Curved Emerald Stem / Rim Leaf (lush in Side View, dims quietly in Top-Down QR View!)
-//       2 = Sculpted 3D Ceramic Rose-Gold Vase (lush in Side View, dims quietly in Top-Down QR View!)
+// kind: 0 = 3D QR Blossom Head (stays bright & crisp in both Side & Top-Down QR views!)
+//       1 = Curved Emerald Stem / Rim Leaf / Hero Stargazer Lilies (lush in Side View, fades in Top-Down QR!)
+//       2 = Sculpted 3D Ceramic Rose-Gold Vase & Satin Ribbon Bow (fades in Top-Down QR!)
+//       4 = Dark Velvet Quiet-Zone Backing Disc (appears only in Top-Down QR View for instant scanning!)
 function put(arr, p, c, v, seed, kind) {
   arr.push(p[0], p[1], p[2], clamp(c[0], 0, 1), clamp(c[1], 0, 1), clamp(c[2], 0, 1), v[0], v[1], v[2], seed, kind);
+}
+
+function addHeroLily(arr, center, axis, L, baseAz, softPink = false) {
+  const fr = frameBasis(center, axis);
+  for (let k = 0; k < 2; k++) {
+    for (let p = 0; p < 3; p++) {
+      const az = baseAz + p * TAU / 3 + (k ? TAU / 6 : 0);
+      const ca = Math.cos(az), sa = Math.sin(az);
+      const pL = L * (k ? 1.0 : 0.92), pW = L * (k ? 0.26 : 0.21);
+      const spots = [];
+      for (let s = 0; s < 22; s++) spots.push([rnd(0.10, 0.72), rnd(-0.68, 0.68), rnd(0.012, 0.022) * pL]);
+      for (let i = 0; i < 980; i++) {
+        const u = Math.pow(rand(), 0.78), v = rnd(-1, 1), av = Math.abs(v);
+        const w = pW * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.72);
+        const r = pL * (0.06 + 0.94 * u);
+        const recurve = -pL * 0.28 * Math.pow(u, 2.2) + w * (0.14 * Math.sin(u * 14 + v * 1.5) * v * v - 0.14 * v * v);
+        const Wp = fr.pt([ca * r - sa * v * w, sa * r + ca * v * w, 0.18 * pL * u + recurve]);
+        const N = fr.dir(norm([ca * 0.28, sa * 0.28, 0.92]));
+        let c = softPink
+          ? mix3([0.92, 0.42, 0.62], [0.99, 0.72, 0.84], smooth(0.24, 0.80, av))
+          : mix3([0.84, 0.05, 0.28], [0.97, 0.24, 0.50], smooth(0.24, 0.80, av));
+        c = mix3(c, [1.0, 0.94, 0.96], Math.max(smooth(0.78, 1.0, av), smooth(0.86, 1.0, u) * 0.68));
+        c = mix3(c, [0.88, 0.90, 0.20], (1 - smooth(0.10, 0.44, u)) * (1 - smooth(0.06, 0.26, av)));
+        for (let s = 0; s < spots.length; s++) {
+          const sp = spots[s], du = (u - sp[0]) * pL, dv = (v - sp[1]) * w;
+          if (du * du * 0.6 + dv * dv < sp[2] * sp[2]) { c = mix3(c, softPink ? [0.52, 0.08, 0.24] : [0.34, 0.01, 0.09], 0.9); break; }
+        }
+        put(arr, Wp, shade(N, c, 0.14, 18, 0.42), [center[0], center[1], center[2]], rand(), 1.0);
+      }
+    }
+  }
+  // Golden stamens
+  for (let i = 0; i < 6; i++) {
+    const a = baseAz + i * TAU / 6, ca = Math.cos(a), sa = Math.sin(a);
+    for (let k = 0; k < 60; k++) {
+      const u = rand();
+      const r = L * (0.04 + 0.34 * Math.pow(u, 1.25));
+      const z = L * (0.04 + 0.42 * u - 0.10 * u * u);
+      const Wp = fr.pt([ca * r, sa * r, z]);
+      const col = u > 0.82 ? [0.94, 0.56, 0.10] : [0.96, 0.94, 0.72];
+      put(arr, Wp, col, [center[0], center[1], center[2]], rand(), 1.0);
+    }
+  }
+}
+
+function addMiniRose(arr, center, axis, R, pal) {
+  const fr = frameBasis(center, axis);
+  const layers = 16;
+  for (let l = 0; l < layers; l++) {
+    const lt = l / (layers - 1);
+    const az = l * 2.39996 + rnd(-0.10, 0.10);
+    const tilt = 0.18 + 0.95 * Math.pow(lt, 0.85);
+    const radBase = R * (0.10 + 0.88 * lt);
+    const petW = R * (0.48 + 0.38 * lt);
+    const petH = R * (0.56 + 0.40 * lt);
+    const ca = Math.cos(az), sa = Math.sin(az);
+    for (let i = 0; i < 140; i++) {
+      const u = rand(), v = rnd(-1, 1);
+      const cup = Math.sin(u * Math.PI) * 0.26 * petW;
+      const roll = Math.pow(u, 2.2) * 0.30 * petH * lt;
+      const lx = radBase * 0.65 + Math.sin(tilt) * (u * petH) + roll;
+      const ly = v * petW * 0.54 * Math.sin(Math.pow(u, 0.65) * Math.PI * 0.92);
+      const lz = Math.cos(tilt) * (u * petH) - 0.16 * R * lt + cup * (1 - v * v);
+      const Wp = fr.pt([ca * lx - sa * ly, sa * lx + ca * ly, lz]);
+      const N = fr.dir(norm([ca * 0.45 + v * 0.2, sa * 0.45, 0.86]));
+      let c = mix3(pal.inner, pal.mid, smooth(0.05, 0.72, lt));
+      c = mix3(c, pal.lip, smooth(0.52, 1.0, u) * (0.45 + 0.55 * lt));
+      put(arr, Wp, shade(N, c, 0.18, 20, 0.46), [center[0], center[1], center[2]], rand(), 1.0);
+    }
+  }
+}
+
+function addHydrangeaCluster(arr, center, radius, pal) {
+  const count = 14;
+  for (let f = 0; f < count; f++) {
+    const th = Math.acos(rnd(-0.25, 1.0)), ph = (f / count) * TAU + rnd(-0.28, 0.28);
+    const rr = radius * rnd(0.30, 0.96);
+    const fx = center[0] + Math.sin(th) * Math.cos(ph) * rr;
+    const fy = center[1] + Math.cos(th) * rr * 0.80;
+    const fz = center[2] + Math.sin(th) * Math.sin(ph) * rr;
+    const bR = radius * rnd(0.28, 0.38);
+    const rot = rnd(0, TAU);
+    for (let p = 0; p < 4; p++) {
+      const a = rot + p * TAU / 4;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      for (let k = 0; k < 26; k++) {
+        const u = Math.pow(rand(), 0.72), v = rnd(-1, 1);
+        const w = bR * 0.68 * Math.sin(Math.PI * u);
+        const r = bR * (0.14 + 0.86 * u);
+        const px = fx + ca * r - sa * v * w;
+        const pz = fz + sa * r + ca * v * w;
+        const py = fy + bR * 0.32 * Math.sin(Math.PI * u);
+        const col = mix3(pal[0], pal[1], smooth(0.15, 0.90, u)).map(q => q * rnd(0.92, 1.08));
+        put(arr, [px, py, pz], col, [center[0], center[1], center[2]], rand(), 1.0);
+      }
+    }
+  }
+}
+
+function addLavenderSpike(arr, base, dir, len) {
+  const fr = frameBasis(base, dir);
+  // Slender sage stem
+  for (let i = 0; i < 120; i++) {
+    const u = rand();
+    const Wp = fr.pt([rnd(-0.008, 0.008), rnd(-0.008, 0.008), u * len]);
+    put(arr, Wp, [0.22, 0.44, 0.24], base, rand(), 1.0);
+  }
+  // Stacked royal violet-purple florets along upper 70% of stalk
+  const tiers = 10;
+  for (let t = 0; t < tiers; t++) {
+    const u = 0.28 + 0.70 * (t / (tiers - 1));
+    const taper = 1.0 - 0.58 * Math.pow(t / (tiers - 1), 1.4);
+    const nBuds = 5;
+    for (let b = 0; b < nBuds; b++) {
+      const a = b * TAU / nBuds + t * 0.7;
+      const rad = 0.036 * taper;
+      const bx = Math.cos(a) * rad, by = Math.sin(a) * rad, bz = u * len;
+      for (let k = 0; k < 26; k++) {
+        const th = Math.acos(rnd(-1, 1)), ph = rand() * TAU;
+        const rr = 0.024 * taper * Math.cbrt(rand());
+        const Wp = fr.pt([bx + Math.sin(th) * Math.cos(ph) * rr, by + Math.sin(th) * Math.sin(ph) * rr, bz + Math.cos(th) * rr * 1.35]);
+        const c = mix3([0.36, 0.20, 0.78], [0.68, 0.52, 1.0], 0.3 + 0.7 * (1 - t / tiers) * rand());
+        put(arr, Wp, shade(norm([Math.cos(a), 0.5, Math.sin(a)]), c, 0.14, 16, 0.48), base, rand(), 1.0);
+      }
+    }
+  }
+}
+
+function addDaisy(arr, center, axis, R) {
+  const fr = frameBasis(center, axis);
+  // 12 crisp white daisy petals
+  const nP = 12;
+  for (let p = 0; p < nP; p++) {
+    const a = p * TAU / nP + rnd(-0.04, 0.04);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    for (let k = 0; k < 58; k++) {
+      const u = Math.pow(rand(), 0.78), v = rnd(-1, 1);
+      const w = R * 0.16 * Math.sin(Math.PI * Math.pow(u, 0.65));
+      const r = R * (0.28 + 0.72 * u);
+      const Wp = fr.pt([ca * r - sa * v * w, sa * r + ca * v * w, R * 0.08 * Math.sin(u * Math.PI)]);
+      const col = mix3([0.92, 0.93, 0.96], [1.0, 1.0, 1.0], smooth(0.15, 0.85, u));
+      put(arr, Wp, shade(fr.dir([0, 0, 1]), col, 0.12, 16, 0.56), center, rand(), 1.0);
+    }
+  }
+  // Plump bright golden-yellow center disc
+  for (let k = 0; k < 260; k++) {
+    const a = rand() * TAU, rr = R * 0.30 * Math.sqrt(rand());
+    const dome = R * 0.14 * Math.sqrt(Math.max(0, 1 - Math.pow(rr / (R * 0.31), 2)));
+    const Wp = fr.pt([Math.cos(a) * rr, Math.sin(a) * rr, dome]);
+    const col = mix3([0.96, 0.68, 0.08], [1.0, 0.92, 0.28], dome / (R * 0.15));
+    put(arr, Wp, col, center, rand(), 1.0);
+  }
+}
+
+function addPompom(arr, center, R, pal) {
+  // Fluffy chrysanthemum / carnation pompom ball (golden-yellow or soft-pink!)
+  for (let i = 0; i < 1450; i++) {
+    const th = Math.acos(rnd(-1, 1)), ph = rand() * TAU;
+    const spike = 0.76 + 0.28 * Math.pow(Math.abs(Math.sin(th * 9) * Math.cos(ph * 9)), 0.5);
+    const rr = R * spike * Math.pow(rand(), 0.35);
+    const sx = Math.sin(th) * Math.cos(ph), sy = Math.sin(th) * Math.sin(ph), sz = Math.cos(th);
+    const p = [center[0] + sx * rr, center[1] + sy * rr, center[2] + sz * rr];
+    const c = mix3(pal[0], pal[1], smooth(0.45, 1.0, rr / R));
+    put(arr, p, shade([sx, sy, sz], c, 0.14, 16, 0.48), center, rand(), 1.0);
+  }
+}
+
+function addEucalyptus(arr, base, dir, len) {
+  const fr = frameBasis(base, dir);
+  for (let i = 0; i < 100; i++) {
+    const u = rand();
+    put(arr, fr.pt([0, 0, u * len]), [0.24, 0.44, 0.28], base, rand(), 1.0);
+  }
+  const pairs = 6;
+  for (let p = 0; p < pairs; p++) {
+    const u = 0.22 + 0.76 * (p / (pairs - 1));
+    const leafR = 0.068 * (1.0 - 0.35 * (p / (pairs - 1)));
+    for (const side of [-1, 1]) {
+      const lx = side * leafR * 1.05, lz = u * len;
+      for (let k = 0; k < 55; k++) {
+        const a = rand() * TAU, rr = leafR * Math.sqrt(rand());
+        const Wp = fr.pt([lx + Math.cos(a) * rr, Math.sin(a) * rr * 0.45, lz + Math.sin(a) * rr * 0.85]);
+        const c = mix3([0.32, 0.56, 0.38], [0.58, 0.78, 0.56], rr / leafR * 0.6 + rand() * 0.4);
+        put(arr, Wp, shade(norm([side * 0.3, 0.85, 0.3]), c, 0.12, 14, 0.46), base, rand(), 1.0);
+      }
+    }
+  }
 }
 
 function buildBloomVase(urlText) {
@@ -424,81 +566,183 @@ function buildBloomVase(urlText) {
         petOuter = [1.0, 0.97, 0.99];
         centerCol = [1.0, 0.90, 0.52];
       } else {
-        const pick = (r * 7 + c * 13) % 5;
-        if (pick === 0 || pick === 3) {
-          // Vivid Stargazer blush-magenta blossom
-          petInner = [0.96, 0.44, 0.64];
+        const pick = (r * 7 + c * 13) % 6;
+        if (pick === 0) {
+          // Vivid Stargazer crimson-magenta blossom
+          petInner = [0.96, 0.34, 0.58];
           petOuter = [1.0, 0.88, 0.93];
           centerCol = [1.0, 0.92, 0.36];
         } else if (pick === 1) {
-          // Soft sakura pearl-pink blossom
-          petInner = [0.98, 0.62, 0.76];
+          // Royal lavender-purple blossom
+          petInner = [0.68, 0.50, 1.0];
+          petOuter = [0.93, 0.86, 1.0];
+          centerCol = [1.0, 0.92, 0.48];
+        } else if (pick === 2) {
+          // Cornflower periwinkle-blue hydrangea blossom
+          petInner = [0.46, 0.70, 1.0];
+          petOuter = [0.88, 0.95, 1.0];
+          centerCol = [1.0, 0.94, 0.58];
+        } else if (pick === 3) {
+          // Crisp daisy ivory-white blossom
+          petInner = [0.92, 0.93, 0.98];
+          petOuter = [1.0, 1.0, 1.0];
+          centerCol = [1.0, 0.86, 0.22];
+        } else if (pick === 4) {
+          // Warm golden-marigold blossom
+          petInner = [1.0, 0.78, 0.30];
+          petOuter = [1.0, 0.96, 0.74];
+          centerCol = [1.0, 0.62, 0.16];
+        } else {
+          // Soft sakura blush-pink blossom
+          petInner = [0.99, 0.62, 0.78];
           petOuter = [1.0, 0.94, 0.96];
           centerCol = [1.0, 0.88, 0.42];
-        } else if (pick === 2) {
-          // Warm peach-cream rose blossom
-          petInner = [0.98, 0.74, 0.64];
-          petOuter = [1.0, 0.95, 0.90];
-          centerCol = [1.0, 0.82, 0.32];
-        } else {
-          // Soft lavender-blush blossom
-          petInner = [0.84, 0.66, 0.98];
-          petOuter = [0.97, 0.92, 1.0];
-          centerCol = [1.0, 0.92, 0.48];
         }
       }
 
-      // A. Sculpted 3D 5-petal mini blooming flower head (kind = 0)
+      // A. Sculpted 3D multi-layered blooming flower head (kind = 0)
+      // Store blossom center in aVec so shader can animate petal unfurling & crisp QR lock!
       const baseA = rnd(0, TAU);
       const nPetals = finder ? 6 : 5;
       for (let p = 0; p < nPetals; p++) {
         const a = baseA + p * TAU / nPetals;
         const ca = Math.cos(a), sa = Math.sin(a);
-        for (let k = 0; k < 56; k++) {
+        for (let k = 0; k < 70; k++) {
           const u = Math.pow(rand(), 0.72), v = rnd(-1, 1);
-          const w = bloomR * 0.56 * Math.sin(Math.PI * Math.pow(u, 0.58));
-          const rad = bloomR * (0.14 + 0.86 * u);
+          const w = bloomR * 0.60 * Math.sin(Math.PI * Math.pow(u, 0.58));
+          const rad = bloomR * (0.12 + 0.88 * u);
           const px = x + ca * rad - sa * v * w;
           const pz = z + sa * rad + ca * v * w;
-          const py = domeY + bloomR * (0.42 * Math.sin(Math.PI * u) - 0.16 * v * v * u);
-          const col = mix3(petInner, petOuter, smooth(0.10, 0.88, u)).map(q => q * rnd(0.92, 1.06));
-          put(PTS, [px, py, pz], col, [0, 0, 0], rand(), 0.0);
+          const py = domeY + bloomR * (0.50 * Math.sin(Math.PI * u) - 0.18 * v * v * u + 0.08 * Math.sin(u * 6.0));
+          const n = norm([ca * 0.35 * u, 0.88, sa * 0.35 * u]);
+          const base = mix3(petInner, petOuter, smooth(0.10, 0.86, u));
+          const col = shade(n, base, 0.14, 18, 0.52);
+          put(PTS, [px, py, pz], col, [x, domeY, z], rand(), 0.0);
         }
       }
       // Bright golden-yellow stamen center
-      for (let k = 0; k < 44; k++) {
+      for (let k = 0; k < 48; k++) {
         const a = rnd(0, TAU), rr = bloomR * 0.28 * Math.sqrt(rand());
-        put(PTS, [x + Math.cos(a) * rr, domeY + bloomR * 0.36 * (1 - rr / (bloomR * 0.3)), z + Math.sin(a) * rr], centerCol, [0, 0, 0], rand(), 0.0);
+        put(PTS, [x + Math.cos(a) * rr, domeY + bloomR * 0.42 * (1 - rr / (bloomR * 0.3)), z + Math.sin(a) * rr], centerCol, [x, domeY, z], rand(), 0.0);
       }
 
       // B. Graceful arching emerald green stem descending into the vase neck! (kind = 1)
       const neckX = x * 0.16, neckY = -0.34, neckZ = z * 0.16;
       const ctrlX = x * 0.62, ctrlY = mix(domeY, neckY, 0.45) - 0.08, ctrlZ = z * 0.62;
-      for (let k = 0; k < 48; k++) {
+      for (let k = 0; k < 46; k++) {
         const t = rand(), m = 1 - t;
         const sx = m * m * x + 2 * m * t * ctrlX + t * t * neckX + rnd(-0.008, 0.008);
         const sy = m * m * (domeY - 0.02) + 2 * m * t * ctrlY + t * t * neckY;
         const sz = m * m * z + 2 * m * t * ctrlZ + t * t * neckZ + rnd(-0.008, 0.008);
-        const gCol = mix3([0.16, 0.42, 0.12], [0.34, 0.62, 0.20], (1 - t) * 0.7 + rand() * 0.3);
-        put(PTS, [sx, sy, sz], gCol, [0, 0, 0], rand(), 1.0);
+        const gCol = mix3([0.14, 0.40, 0.12], [0.34, 0.64, 0.20], (1 - t) * 0.7 + rand() * 0.3);
+        put(PTS, [sx, sy, sz], gCol, [0, -0.34, 0], rand(), 1.0);
       }
     }
   }
 
-  // 2. Lush Emerald Leaves flaring around the mouth of the vase (kind = 1)
-  for (let l = 0; l < 12; l++) {
-    const a = (l / 12) * TAU + rnd(-0.15, 0.15);
+  // 2. Curated Collision-Free 360° Botanical Arrangement matching lilies.html's signature palette!
+  //    Every flower gets its own clean angular & radial slot so roses, lilies, blue hydrangeas,
+  //    purple lavender, white daisies, yellow/pink pompoms & eucalyptus NEVER collide!
+
+  // 2A. 6 Hero Stargazer Lilies (every 60°, alternating vivid crimson & soft sakura-pink)
+  for (let h = 0; h < 6; h++) {
+    const a = (h / 6) * TAU + 0.15;
+    const softPink = (h % 2 === 1);
+    const r = 1.24;
+    const cy = softPink ? 0.24 : 0.14;
+    const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+    addHeroLily(PTS, [cx, cy, cz], [Math.cos(a) * 0.88, 0.36, Math.sin(a) * 0.88], softPink ? 0.42 : 0.48, a + 0.35, softPink);
+  }
+
+  // 2B. 6 Sculpted Spiral Roses placed cleanly in the 60° gaps BETWEEN the lilies (+30° offset)
+  //     Pushed slightly outward (r = 1.32) so every ivory-white & deep crimson rose is 100% visible!
+  const whiteRose = { inner: [0.80, 0.78, 0.76], mid: [0.95, 0.94, 0.93], lip: [1.0, 1.0, 0.99] };
+  const crimsonRose = { inner: [0.20, 0.008, 0.03], mid: [0.68, 0.04, 0.12], lip: [0.96, 0.20, 0.34] };
+  for (let rIdx = 0; rIdx < 6; rIdx++) {
+    const a = (rIdx / 6) * TAU + 0.15 + Math.PI / 6; // exact midpoint between two lilies!
+    const rad = 1.32;
+    const ry = 0.06;
+    const pal = (rIdx % 2 === 0) ? whiteRose : crimsonRose;
+    addMiniRose(PTS, [Math.cos(a) * rad, ry, Math.sin(a) * rad], [Math.cos(a) * 0.92, 0.32, Math.sin(a) * 0.92], 0.25, pal);
+  }
+
+  // 2C. 6 Tall Royal-Purple Lavender Clusters rising gracefully above the rim!
+  for (let lIdx = 0; lIdx < 6; lIdx++) {
+    const a = (lIdx / 6) * TAU + 0.42;
+    const baseR = 1.02;
+    const bx = Math.cos(a) * baseR, bz = Math.sin(a) * baseR;
+    for (let s = -1; s <= 1; s++) {
+      const sa = a + s * 0.11;
+      const dir = [Math.cos(sa) * 0.44, 0.88, Math.sin(sa) * 0.44];
+      addLavenderSpike(PTS, [bx + Math.cos(sa) * 0.04, 0.28, bz + Math.sin(sa) * 0.04], dir, 0.62 - Math.abs(s) * 0.08);
+    }
+  }
+
+  // 2D. 6 Sage-Green Eucalyptus Sprigs rising cleanly between the lavender clusters
+  for (let eIdx = 0; eIdx < 6; eIdx++) {
+    const a = (eIdx / 6) * TAU + 0.94;
+    const baseR = 1.06;
+    const dir = [Math.cos(a) * 0.56, 0.82, Math.sin(a) * 0.56];
+    addEucalyptus(PTS, [Math.cos(a) * baseR, 0.22, Math.sin(a) * baseR], dir, 0.66);
+  }
+
+  // 2E. 4 Cornflower-Blue Hydrangea Clusters tucked cleanly along the lower-front/side collar
+  const blueHydPal = [[0.24, 0.48, 0.94], [0.68, 0.84, 1.0]];
+  for (let hIdx = 0; hIdx < 4; hIdx++) {
+    const a = (hIdx / 4) * TAU + 0.38;
+    const rad = 1.22;
+    addHydrangeaCluster(PTS, [Math.cos(a) * rad, -0.18, Math.sin(a) * rad], 0.25, blueHydPal);
+  }
+
+  // 2F. 6 Crisp White Daisies with Golden-Yellow Centers nestled cleanly in the lower-mid gaps
+  for (let dIdx = 0; dIdx < 6; dIdx++) {
+    const a = (dIdx / 6) * TAU + 0.92;
+    const rad = 1.30;
+    const dy = -0.14;
+    addDaisy(PTS, [Math.cos(a) * rad, dy, Math.sin(a) * rad], [Math.cos(a) * 0.92, 0.25, Math.sin(a) * 0.92], 0.19);
+  }
+
+  // 2G. 4 Golden-Yellow & 4 Soft-Pink Pompom / Chrysanthemum Blooms alternating around the lower collar
+  const yellowPom = [[0.84, 0.60, 0.06], [1.0, 0.92, 0.32]];
+  const pinkPom = [[0.84, 0.42, 0.58], [1.0, 0.84, 0.90]];
+  for (let pIdx = 0; pIdx < 8; pIdx++) {
+    const a = (pIdx / 8) * TAU + 0.05;
+    const rad = 1.34;
+    const py = -0.22;
+    addPompom(PTS, [Math.cos(a) * rad, py, Math.sin(a) * rad], 0.16, (pIdx % 2 === 0) ? yellowPom : pinkPom);
+  }
+
+  // 2H. 40 Delicate pearl baby's-breath (gypsophila) tufts sparkling between blooms
+  for (let b = 0; b < 40; b++) {
+    const a = (b / 40) * TAU + rnd(-0.10, 0.10);
+    const r = rnd(0.92, 1.36);
+    const cx = Math.cos(a) * r, cz = Math.sin(a) * r, cy = rnd(0.02, 0.48);
+    for (let k = 0; k < 34; k++) {
+      const th = Math.acos(rnd(-1, 1)), ph = rand() * TAU, rr = rnd(0.01, 0.048);
+      const px = cx + Math.sin(th) * Math.cos(ph) * rr;
+      const py = cy + Math.sin(th) * Math.sin(ph) * rr;
+      const pz = cz + Math.cos(th) * rr;
+      const col = mix3([1.0, 0.95, 0.97], [1.0, 0.99, 0.94], rand());
+      put(PTS, [px, py, pz], col, [0, -0.30, 0], rand(), 1.0);
+    }
+  }
+
+  // 2I. 22 Lush Cascading Emerald Leaves flaring around the mouth of the vase (kind = 1)
+  for (let l = 0; l < 22; l++) {
+    const a = (l / 22) * TAU + rnd(-0.12, 0.12);
     const ca = Math.cos(a), sa = Math.sin(a);
-    const len = rnd(0.55, 0.85), maxW = len * 0.20;
-    for (let i = 0; i < 650; i++) {
+    const len = rnd(0.68, 1.08), maxW = len * 0.22;
+    const droop = (l % 2 === 0) ? 0.28 : 0.14;
+    for (let i = 0; i < 480; i++) {
       const u = Math.pow(rand(), 0.78), v = rnd(-1, 1);
       const w = maxW * Math.sin(Math.PI * Math.pow(u, 0.7));
-      const r = 0.22 + len * u * 0.92;
-      const ly = -0.32 + 0.38 * Math.sin(u * 2.1) - 0.18 * u * u;
+      const r = 0.22 + len * u * 0.94;
+      const ly = -0.32 + 0.34 * Math.sin(u * 2.0) - droop * u * u;
       const lx = ca * r - sa * v * w;
       const lz = sa * r + ca * v * w;
-      const col = mix3([0.09, 0.28, 0.08], [0.32, 0.56, 0.18], 0.2 + 0.65 * u * (0.7 + 0.3 * rand()));
-      put(PTS, [lx, ly, lz], col, [0, 0, 0], rand(), 1.0);
+      const n = norm([ca * 0.3, 0.9, sa * 0.3]);
+      const base = mix3([0.08, 0.28, 0.09], [0.30, 0.58, 0.19], 0.22 + 0.68 * u);
+      put(PTS, [lx, ly, lz], shade(n, base, 0.12, 16, 0.38), [0, -0.32, 0], rand(), 1.0);
     }
   }
 
@@ -507,7 +751,6 @@ function buildBloomVase(urlText) {
     const t = rand(); // 0 = base (-1.48) -> 1 = flared mouth (-0.30)
     const th = rnd(0, TAU);
     const y = mix(-1.48, -0.30, t);
-    // Graceful amphora vase silhouette: narrow foot -> plump belly -> slim neck -> flared lip
     const belly = 0.44 * Math.sin(Math.PI * Math.pow(t, 0.72));
     const neck = -0.14 * Math.exp(-Math.pow((t - 0.82) / 0.14, 2));
     const lip = 0.09 * smooth(0.86, 1.0, t);
@@ -519,19 +762,74 @@ function buildBloomVase(urlText) {
     const d2 = Math.max(0, dot3(n, LIGHT2));
     const spec = Math.pow(Math.max(0, dot3(n, norm([-0.2, 0.4, 0.9]))), 28) * 0.55;
 
-    // Pearlescent blush-ivory porcelain with a luxury burgundy-rose-gold ribbon band at the neck!
     const isBand = Math.abs(t - 0.80) < 0.045;
     const isRim = t > 0.965;
     let base = isRim
-      ? [0.90, 0.72, 0.42]
+      ? [0.92, 0.74, 0.44]
       : isBand
-        ? [0.68, 0.10, 0.26]
+        ? [0.74, 0.11, 0.28]
         : mix3([0.82, 0.68, 0.66], [0.99, 0.94, 0.92], 0.35 + 0.55 * t);
     const sh = (0.30 + 0.66 * d1 + 0.22 * d2) * rnd(0.92, 1.08);
-    put(PTS, [vx, y, vz], [base[0] * sh + spec, base[1] * sh + spec * 0.92, base[2] * sh + spec * 0.94], [0, 0, 0], rand(), 2.0);
+    put(PTS, [vx, y, vz], [base[0] * sh + spec, base[1] * sh + spec * 0.92, base[2] * sh + spec * 0.94], [0, -0.88, 0], rand(), 2.0);
   }
 
-  return { data: new Float32Array(PTS), count: PTS.length / 11, qrSize: size };
+  // 3B. Sculpted Crimson-Rose Satin Ribbon Bow on front of the Vase Neck (kind = 2)
+  const bowY = -0.54, bowZ = 0.355;
+  for (const side of [-1, 1]) {
+    // Bow loop
+    for (let i = 0; i < 1600; i++) {
+      const u = rand() * Math.PI, v = rnd(-1, 1);
+      const lx = side * (0.04 + 0.26 * Math.sin(u));
+      const ly = bowY + 0.11 * Math.sin(2 * u) * 0.55 + v * 0.055 * (0.4 + 0.6 * Math.sin(u));
+      const lz = bowZ + 0.08 * Math.sin(u) * (1 - 0.4 * Math.abs(v)) + 0.03 * Math.cos(u);
+      const n = norm([side * 0.35, v * 0.4 + 0.2, 0.88]);
+      put(PTS, [lx, ly, lz], shade(n, [0.84, 0.12, 0.32], 0.36, 24, 0.38), [0, -0.54, 0], rand(), 2.0);
+    }
+    // Flowing ribbon tail
+    for (let i = 0; i < 1100; i++) {
+      const u = rand(), v = rnd(-1, 1);
+      const tx = side * (0.04 + 0.15 * u + 0.03 * Math.sin(u * 5.0)) + v * 0.034;
+      const ty = bowY - 0.03 - u * 0.48;
+      const tz = bowZ + 0.035 + 0.11 * Math.sin(u * Math.PI * 0.85) + 0.02 * Math.cos(u * 6.0);
+      const n = norm([side * 0.2, 0.2, 0.95]);
+      put(PTS, [tx, ty, tz], shade(n, [0.78, 0.10, 0.28], 0.32, 22, 0.36), [0, -0.54, 0], rand(), 2.0);
+    }
+  }
+  // Center satin knot
+  for (let i = 0; i < 650; i++) {
+    const th = Math.acos(rnd(-1, 1)), ph = rand() * TAU;
+    const sx = Math.sin(th) * Math.cos(ph), sy = Math.sin(th) * Math.sin(ph), sz = Math.cos(th);
+    put(PTS, [sx * 0.055, bowY + sy * 0.048, bowZ + 0.04 + sz * 0.045], shade([sx, sy, sz], [0.90, 0.16, 0.36], 0.40, 24, 0.40), [0, -0.54, 0], rand(), 2.0);
+  }
+
+  // 4. Dark-Velvet Botanical Quiet-Zone Disc behind QR flowers (kind = 4, fades IN only in Top-Down QR View!)
+  const padHalf = qrSpan * 0.5 + cell * 2.2;
+  for (let i = 0; i < 16000; i++) {
+    const px = rnd(-padHalf, padHalf);
+    const pz = rnd(-padHalf, padHalf);
+    // Soft rounded-square quiet zone for clean aesthetic + rock-solid QR scanning
+    const corner = Math.max(0, Math.abs(px) - (padHalf - 0.24));
+    const cornerZ = Math.max(0, Math.abs(pz) - (padHalf - 0.24));
+    if (Math.hypot(corner, cornerZ) > 0.24) continue;
+    const isBorder = Math.abs(px) > padHalf - 0.035 || Math.abs(pz) > padHalf - 0.035;
+    const col = isBorder ? [0.42, 0.14, 0.24] : [0.04, 0.015, 0.045];
+    put(PTS, [px, 0.22, pz], col, [0, 0.22, 0], rand(), 4.0);
+  }
+
+  // 5. Floating Glowing Rose Petals & Golden Fireflies orbiting the bouquet (separate ambient buffer!)
+  const AMB = [];
+  for (let i = 0; i < 1400; i++) {
+    const a = rand() * TAU;
+    const r = rnd(1.05, 2.75);
+    const y = rnd(-1.6, 1.9);
+    const isFirefly = rand() < 0.55;
+    const col = isFirefly
+      ? mix3([1.0, 0.84, 0.46], [1.0, 0.97, 0.84], rand())
+      : mix3([0.98, 0.42, 0.64], [1.0, 0.84, 0.92], rand());
+    put(AMB, [Math.cos(a) * r, y, Math.sin(a) * r], col, [a, r, rnd(0.4, 1.2)], rand(), isFirefly ? 1.0 : 0.0);
+  }
+
+  return { data: new Float32Array(PTS), count: PTS.length / 11, ambData: new Float32Array(AMB), ambCount: AMB.length / 11, qrSize: size };
 }
 
 // ============================================================================
@@ -542,7 +840,7 @@ precision highp float;
 attribute vec3 aPos, aCol, aVec;
 attribute vec2 aSF;
 uniform mat3 uR;
-uniform float uT, uF, uAsp, uPs, uTop;
+uniform float uT, uF, uAsp, uPs, uTop, uBloom, uPass;
 varying vec4 vC;
 
 vec3 flow(vec3 p, float t){
@@ -558,28 +856,62 @@ void main(){
   float kind = aSF.y;
   vec3 p = aPos;
 
+  if (uPass > 0.5) {
+    // Pass 2: Floating golden fireflies & rose petals orbiting the bouquet!
+    // In Top-Down QR view, they gently part outward into an enchanting glowing halo outside the QR!
+    float ang = aVec.x + uT * (0.14 + 0.16 * aVec.z) * (kind > 0.5 ? 1.0 : -0.7);
+    float rad = mix(aVec.y, max(aVec.y, 1.82 + 0.45 * s), smoothstep(0.45, 0.95, uTop));
+    float py = mod(p.y + uT * (0.14 + 0.12 * aVec.z) + 1.8, 3.6) - 1.8;
+    p = vec3(cos(ang) * rad, py, sin(ang) * rad);
+    p += 0.06 * flow(p * 1.1, uT * 0.9);
+
+    vec3 q = uR * p;
+    float w = 7.4 - q.z;
+    float twinkle = (kind > 0.5) ? (0.45 + 0.55 * sin(uT * 4.5 + s * 62.0)) : (0.72 + 0.28 * sin(uT * 2.2 + s * 40.0));
+    float alpha = (0.35 + 0.55 * twinkle) * uBloom;
+    gl_Position = vec4(q.x * uF / uAsp, (q.y + 0.12 * (1.0 - uTop)) * uF, (-q.z * 0.10) * w, w);
+    gl_PointSize = max(1.6, uPs * (kind > 0.5 ? 0.95 : 1.25) * (0.7 + 0.5 * twinkle) * 7.4 / w);
+    vC = vec4(aCol * (0.85 + 0.35 * twinkle), alpha);
+    return;
+  }
+
+  // Cinematic blooming entrance on load: petals unfurl outward from each bud!
+  float bloom = uBloom;
+  if (kind < 0.5) {
+    vec3 rel = p - aVec;
+    float unfurl = mix(0.28, 1.0, bloom);
+    p = aVec + rel * unfurl;
+    p.y -= (1.0 - bloom) * 0.35;
+  } else if (kind < 1.5) {
+    p = mix(aVec, p, mix(0.35, 1.0, bloom));
+  }
+
   // Living floral breeze in side view; settles still in top-down QR view for instant scanning!
   float breeze = 1.0 - smoothstep(0.55, 0.94, uTop);
-  float mob = (kind < 0.5) ? 1.0 : (kind < 1.5 ? 0.65 : 0.15);
-  p += (0.018 * breeze * mob) * flow(p, uT);
+  float mob = (kind < 0.5) ? 1.0 : (kind < 1.5 ? 0.72 : (kind < 2.5 ? 0.14 : 0.0));
+  p += (0.020 * breeze * mob) * flow(p, uT);
   p += (0.004 * breeze * mob) * flow(p * 3.4 + 4.0, uT * 1.7);
 
-  // In Top-Down QR View, gently flatten Y slightly so perspective doesn't distort outer QR cells,
-  // and fade stems & vase cleanly into dark shadow so ONLY the glowing 3D flowers form the QR!
   float alpha = 1.0;
   vec3 col = aCol;
-  if (kind > 0.5) {
-    alpha = 1.0 - smoothstep(0.45, 0.90, uTop);
-    col *= (0.12 + 0.88 * alpha);
+  if (kind > 3.5) {
+    // Dark-velvet quiet-zone disc fades IN only in Top-Down QR View so phone cameras scan instantly!
+    alpha = smoothstep(0.62, 0.94, uTop);
+  } else if (kind > 0.5) {
+    // Stems, leaves, hero lilies, ribbon & vase fade smoothly away in Top-Down QR View!
+    alpha = 1.0 - smoothstep(0.42, 0.88, uTop);
+    col *= alpha;
   } else {
-    // Keep exact (x, z) of every 3D blossom; gently level dome height near 90 deg so zero perspective skew!
-    p.y = mix(p.y, 0.30, smoothstep(0.55, 0.96, uTop));
+    // QR Blossom heads: stay at exact (x, z), level dome height & brighten softly for crisp QR!
+    float topLock = smoothstep(0.55, 0.96, uTop);
+    p.y = mix(p.y, 0.30, topLock);
+    col = mix(col, min(vec3(1.0), col * 1.18 + vec3(0.06, 0.03, 0.05)), topLock);
   }
 
   vec3 q = uR * p;
   float w = 7.4 - q.z;
   gl_Position = vec4(q.x * uF / uAsp, (q.y + 0.12 * (1.0 - uTop)) * uF, (-q.z * 0.10) * w, w);
-  float sizeBoost = (kind < 0.5) ? mix(1.0, 1.32, smoothstep(0.60, 0.96, uTop)) : 1.0;
+  float sizeBoost = (kind < 0.5) ? mix(1.0, 1.34, smoothstep(0.60, 0.96, uTop)) : (kind > 3.5 ? 1.85 : 1.0);
   gl_PointSize = (alpha < 0.02) ? 0.0 : (uPs * sizeBoost * 7.4 / w);
   vC = vec4(col, alpha);
 }`;
@@ -614,16 +946,21 @@ gl.useProgram(prog);
 const loc = {};
 for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
 const U = {};
-for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uTop', 'uRound']) U[n] = gl.getUniformLocation(prog, n);
+for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uTop', 'uBloom', 'uPass', 'uRound']) U[n] = gl.getUniformLocation(prog, n);
 
 const mainBuf = gl.createBuffer();
+const ambBuf = gl.createBuffer();
 let mainCount = 0;
+let ambCount = 0;
 
 function loadBloomQR(urlText) {
   const built = buildBloomVase(urlText || 'https://example.com');
   gl.bindBuffer(gl.ARRAY_BUFFER, mainBuf);
   gl.bufferData(gl.ARRAY_BUFFER, built.data, gl.STATIC_DRAW);
   mainCount = built.count;
+  gl.bindBuffer(gl.ARRAY_BUFFER, ambBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, built.ambData, gl.STATIC_DRAW);
+  ambCount = built.ambCount;
 }
 
 function bind(buf) {
@@ -636,16 +973,13 @@ function bind(buf) {
 }
 
 const defaultUrl = (typeof location !== 'undefined' && location.href && !location.href.startsWith('about:'))
-  ? location.href.replace(/[^/]*$/, 'envelope.html')
-  : 'http://localhost:8765/envelope.html';
+  ? new URL('./envelope.html', location.href).href
+  : 'http://localhost:5173/envelope.html';
 
-const urlInput = document.getElementById('urlInput');
 const modeTitle = document.getElementById('modeTitle');
 const modeSub = document.getElementById('modeSub');
 const angleFill = document.getElementById('angleFill');
-const btnToggleView = document.getElementById('btnToggleView');
 
-urlInput.value = defaultUrl;
 loadBloomQR(defaultUrl);
 
 // ============================================================================
@@ -674,22 +1008,6 @@ addEventListener('pointermove', e => {
 });
 addEventListener('pointerup', () => { dragStart = null; });
 addEventListener('pointercancel', () => { dragStart = null; });
-
-btnToggleView.addEventListener('click', () => {
-  scrollTarget = scrollTarget < 0.5 ? 1 : 0;
-  if (scrollTarget > 0.5) spinTarget = 0; // align straight for scanning
-});
-
-document.getElementById('btnApplyUrl').addEventListener('click', () => {
-  const val = urlInput.value.trim();
-  if (val) { loadBloomQR(val); scrollTarget = 1; spinTarget = 0; }
-});
-urlInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter') {
-    const val = urlInput.value.trim();
-    if (val) { loadBloomQR(val); scrollTarget = 1; spinTarget = 0; }
-  }
-});
 
 let W, H, DPR;
 function resize() {
@@ -720,11 +1038,9 @@ function frameLoop(now) {
   if (scrollCur > 0.80) {
     modeTitle.textContent = 'Bloom QR — Scan Me ♡';
     modeSub.textContent = 'Top-Down View • Every blossom forms the QR code';
-    btnToggleView.textContent = 'Side Vase View ↻';
   } else if (scrollCur < 0.20) {
     modeTitle.textContent = 'Bloom Bouquet ♡';
     modeSub.textContent = 'Scroll down to look from above • Drag to spin vase';
-    btnToggleView.textContent = 'Top QR View ↻';
   } else {
     modeTitle.textContent = 'Looking From Above... ♡';
     modeSub.textContent = 'Keep scrolling to reveal the floral QR';
@@ -738,23 +1054,38 @@ function frameLoop(now) {
 
   const asp = cv.width / cv.height;
   gl.depthMask(true);
-  gl.clearColor(0, 0, 0, 1);
+  gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
 
+  const bloomVal = smooth(0.0, 1.85, t);
+  const isPortrait = asp < 0.85;
+  const horizSpan = isPortrait ? 1.62 : 2.05;
+  const mobilePsBoost = isPortrait ? Math.sqrt(2.05 / horizSpan) : 1.0;
   gl.uniformMatrix3fv(U.uR, false, R);
   gl.uniform1f(U.uT, t);
   gl.uniform1f(U.uAsp, asp);
-  gl.uniform1f(U.uF, Math.min(7.4 / 2.25, 7.4 * asp / 2.05));
-  gl.uniform1f(U.uPs, Math.max(2.0, Math.min(cv.height, cv.width * 1.1) / 860 * 3.0));
+  gl.uniform1f(U.uF, Math.min(7.4 / 2.25, 7.4 * asp / horizSpan));
+  gl.uniform1f(U.uPs, Math.max(2.0, Math.min(cv.height, cv.width * 1.1) / 860 * 3.0) * mobilePsBoost);
   gl.uniform1f(U.uTop, scrollCur);
+  gl.uniform1f(U.uBloom, bloomVal);
+  gl.uniform1f(U.uRound, 1.0);
 
+  // Pass 1: 3D Blooming Bouquet, Hero Lilies, Satin Bow, Vase & QR Quiet-Zone
   gl.disable(gl.BLEND);
   gl.depthMask(true);
-  gl.uniform1f(U.uRound, 1.0);
+  gl.uniform1f(U.uPass, 0.0);
   bind(mainBuf);
   gl.drawArrays(gl.POINTS, 0, mainCount);
+
+  // Pass 2: Floating Golden Fireflies & Glowing Rose Petals
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.uniform1f(U.uPass, 1.0);
+  bind(ambBuf);
+  gl.drawArrays(gl.POINTS, 0, ambCount);
 
   requestAnimationFrame(frameLoop);
 }

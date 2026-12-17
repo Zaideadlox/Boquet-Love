@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Our Memories ♡ — 3D Scroll Parallax Gallery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,9 +11,16 @@
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
     height: 100%;
-    background: #000;
+    height: 100dvh;
+    background:
+      radial-gradient(ellipse 72% 66% at 50% 48%, rgba(16, 8, 28, 0.22) 0%, rgba(10, 5, 20, 0.40) 100%),
+      url('./backgrounds/bg-memories.jpg') center / cover no-repeat,
+      #160a22;
     overflow: hidden;
+    overscroll-behavior: none;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
     color: #fff3f5;
   }
@@ -25,6 +32,7 @@
     display: block;
     touch-action: none;
   }
+  canvas#gl.hot { cursor: pointer; }
 
   /* Right-side vertical scroll progress timeline dots */
   .timeline {
@@ -58,6 +66,15 @@
     background: linear-gradient(180deg, #f8a4bc, #c43658);
     border-color: #ffe3ec;
     box-shadow: 0 0 12px rgba(224, 72, 112, 0.75);
+  }
+  .dot.bird-dot {
+    border-color: rgba(255, 224, 178, 0.78);
+    background: rgba(255, 214, 165, 0.22);
+  }
+  .dot.bird-dot.active {
+    background: linear-gradient(180deg, #ffe9b8, #f296b4);
+    border-color: #fff6e0;
+    box-shadow: 0 0 14px rgba(255, 206, 148, 0.9);
   }
 
   /* Subtle top scroll hint */
@@ -98,7 +115,12 @@
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    transition: opacity 0.3s ease, transform 0.3s ease;
+    transition: opacity 0.45s ease, transform 0.45s ease;
+  }
+  .caption-wrap.hidden {
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
   }
   .caption-input {
     background: transparent;
@@ -119,47 +141,45 @@
   .caption-input:focus { border-bottom-color: rgba(255, 206, 220, 0.78); }
   .caption-input::placeholder { color: rgba(248, 210, 220, 0.45); }
 
-  .controls {
-    pointer-events: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 7px;
-    padding: 6px 10px;
-    border-radius: 999px;
-    background: rgba(24, 6, 14, 0.66);
-    border: 1px solid rgba(235, 175, 190, 0.24);
-    backdrop-filter: blur(8px);
-  }
-
-  .pill-btn {
-    border: none;
-    background: rgba(154, 38, 66, 0.88);
-    color: #fff7f9;
-    font-family: inherit;
-    font-size: 12.8px;
-    font-weight: 700;
-    letter-spacing: 0.3px;
-    padding: 7px 13px;
-    border-radius: 999px;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    transition: transform 0.2s ease, background 0.2s ease;
-  }
-  .pill-btn:hover { background: rgba(186, 48, 82, 0.98); transform: translateY(-1px); }
-  .pill-btn.ghost { background: rgba(255, 236, 240, 0.10); color: #f9d8e1; }
-  .pill-btn.ghost:hover { background: rgba(255, 236, 240, 0.20); }
-  .nav-count {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: rgba(252, 214, 224, 0.88);
-    padding: 0 4px;
-    min-width: 46px;
+  /* Ethereal floating prompt for the 3D bird finale */
+  .bird-prompt {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(26px, 6.5vh, 56px);
+    transform: translateX(-50%) translateY(12px);
+    z-index: 12;
     text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.65s ease, transform 0.65s ease;
+  }
+  .bird-prompt.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .bird-prompt-title {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: clamp(22px, 4.6vw, 31px);
+    color: #fff2f6;
+    text-shadow: 0 2px 22px rgba(235, 118, 152, 0.78), 0 0 12px rgba(255, 224, 178, 0.45);
+    letter-spacing: 0.3px;
+    animation: birdPromptGlow 2.8s ease-in-out infinite;
+  }
+  .bird-prompt-sub {
+    margin-top: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: rgba(255, 224, 200, 0.78);
+  }
+  @keyframes birdPromptGlow {
+    0%, 100% { opacity: 0.88; transform: translateY(0); }
+    50% { opacity: 1; transform: translateY(-2px); }
   }
 
   /* Drag-and-drop overlay */
@@ -189,19 +209,19 @@
 
   #fileInput { display: none; }
 
-  .date-curtain {
+  .surprise-curtain {
     position: fixed;
     inset: 0;
     z-index: 30;
     display: grid;
     place-items: center;
-    background: #000;
+    background: radial-gradient(circle at 50% 50%, #3b1628 0%, #220b18 58%, #150712 100%);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.7s cubic-bezier(.4,0,.2,1);
+    transition: opacity 0.8s cubic-bezier(.4,0,.2,1);
   }
-  .date-curtain.show { opacity: 1; pointer-events: auto; }
-  .date-curtain-text {
+  .surprise-curtain.show { opacity: 1; pointer-events: auto; }
+  .surprise-curtain-text {
     font-family: 'Cormorant Garamond', Georgia, serif;
     font-style: italic;
     font-weight: 600;
@@ -212,7 +232,7 @@
     opacity: 0;
     transition: opacity 0.55s ease 0.15s, transform 0.55s ease 0.15s;
   }
-  .date-curtain.show .date-curtain-text { opacity: 1; transform: translateY(0); }
+  .surprise-curtain.show .surprise-curtain-text { opacity: 1; transform: translateY(0); }
 </style>
 </head>
 <body>
@@ -226,21 +246,16 @@
   </div>
 
   <div class="hud">
-    <div class="caption-wrap">
+    <div class="caption-wrap" id="captionWrap">
       <input class="caption-input" id="captionInput" type="text" value="Memory 1 — Golden Hour ♡" aria-label="Memory caption" placeholder="Write a memory caption...">
     </div>
-    <div class="controls">
-      <button class="pill-btn ghost" id="btnPrev" type="button" title="Previous memory">↑</button>
-      <span class="nav-count" id="navCount">1 / 5</span>
-      <button class="pill-btn ghost" id="btnNext" type="button" title="Next memory">↓</button>
-      <button class="pill-btn" id="btnAdd" type="button">+ Add Photos ♡</button>
-      <a class="pill-btn" id="btnPlanDate" href="./plan-date.html">First Meet ♡</a>
-      <a class="pill-btn ghost" href="./lilies.html">Bouquet</a>
-      <a class="pill-btn ghost" href="./envelope.html">Envelope</a>
-    </div>
   </div>
-  <div class="date-curtain" id="dateCurtain">
-    <div class="date-curtain-text">Let's plan our first meet… ♡</div>
+  <div class="bird-prompt" id="birdPrompt" role="button" tabindex="0" aria-label="Follow the bird to your surprise">
+    <div class="bird-prompt-title">A little messenger awaits you… ✨</div>
+    <div class="bird-prompt-sub">Tap the bird to travel to your surprise ♡</div>
+  </div>
+  <div class="surprise-curtain" id="surpriseCurtain">
+    <div class="surprise-curtain-text">Following the wings to your surprise… ✨</div>
   </div>
   <input id="fileInput" type="file" accept="image/*" multiple>
 
@@ -249,7 +264,7 @@
 
 const TAU = Math.PI * 2;
 const cv = document.getElementById('gl');
-const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+const gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
 if (!gl) throw new Error('WebGL unavailable');
 
 let _s = 20261220;
@@ -268,8 +283,9 @@ const LIGHT2 = norm([0.52, 0.24, 0.82]);
 const VIEW = [0, 0, 1];
 
 // Reusable static VBOs: FRAME (ornate 3D frame + corner flowers), HAIR (lily fringes),
-// AMBIENT (deep 3D starlight & floating rose petals that parallax smoothly as you scroll!)
-const FRAME = [], HAIR = [], AMBIENT = [];
+// AMBIENT (deep 3D starlight & floating rose petals that parallax smoothly as you scroll!),
+// BIRD & BIRD_TRAIL (3D celestial messenger bird after the memories finish!)
+const FRAME = [], HAIR = [], AMBIENT = [], BIRD = [], BIRD_TRAIL = [];
 
 function put(arr, p, c, v, seed, flag) {
   arr.push(p[0], p[1], p[2], clamp(c[0], 0, 1), clamp(c[1], 0, 1), clamp(c[2], 0, 1), v[0], v[1], v[2], seed, flag);
@@ -490,6 +506,148 @@ function buildStaticAssets() {
       : mix3([1.0, 0.86, 0.72], [1.0, 0.96, 0.98], rand()).map(v => v * rnd(0.45, 0.95));
     put(AMBIENT, [x, y, z], col, [0, 0, 0], rand(), 0.0);
   }
+
+  addSongbird();
+}
+
+// ============================================================================
+// 1B. 3D CELESTIAL MESSENGER BIRD (Appears after the memories finish!)
+// ============================================================================
+function addSongbird() {
+  // Local coordinates: +z = forward (head/beak), -z = tail, +/-x = wings, +y = up
+  // aVec encodes [wingSign (-1/0/+1), wingFactor (0..1), tailFactor (0..1)] for shader flapping!
+
+  // 1. Sculpted streamlined body (pearl-ivory back fading to blush-rose & champagne breast)
+  for (let i = 0; i < 9200; i++) {
+    const u = rnd(-1, 1); // -1 tail root .. +1 chest/neck
+    const phi = rand() * TAU;
+    // Aerodynamic teardrop cross-section
+    const profile = Math.pow(Math.max(0, 1 - u * u), 0.62) * (1.0 - 0.18 * u);
+    const rx = 0.25 * profile;
+    const ry = 0.23 * profile * (Math.sin(phi) < 0 ? 1.12 : 0.92);
+    const x = Math.cos(phi) * rx;
+    const y = Math.sin(phi) * ry - 0.05 * u * u + 0.06 * smooth(0.2, 1.0, u);
+    const z = u * 0.56;
+    const n = norm([Math.cos(phi) * 0.85, Math.sin(phi) * 0.9, u * 0.45]);
+    const breast = smooth(-0.1, 0.85, u) * smooth(0.35, -0.7, Math.sin(phi));
+    let base = mix3([0.99, 0.94, 0.95], [1.0, 0.74, 0.84], breast);
+    base = mix3(base, [1.0, 0.88, 0.72], smooth(0.45, 0.95, Math.sin(phi)) * 0.28);
+    const col = shade(n, base, 0.22, 24, 0.44, 0.08);
+    put(BIRD, [x, y, z], col, [0, 0, smooth(-0.4, -1.0, u) * 0.25], rand(), 0.25);
+  }
+
+  // 2. Graceful neck & head + rosy crown shimmer
+  for (let i = 0; i < 3600; i++) {
+    const th = Math.acos(rnd(-1, 1));
+    const ph = rand() * TAU;
+    const sx = Math.sin(th) * Math.cos(ph);
+    const sy = Math.sin(th) * Math.sin(ph);
+    const sz = Math.cos(th);
+    const r = 0.165;
+    const p = [sx * r * 0.92, 0.22 + sy * r * 0.94, 0.52 + sz * r * 1.05];
+    const n = norm([sx, sy, sz]);
+    let base = mix3([1.0, 0.95, 0.96], [1.0, 0.78, 0.86], smooth(0.2, 0.9, sy) * 0.55);
+    const col = shade(n, base, 0.20, 22, 0.46, 0.07);
+    put(BIRD, p, col, [0, 0, 0], rand(), 0.3);
+  }
+
+  // 3. Obsidian eyes with warm specular glint
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 240; i++) {
+      const th = Math.acos(rnd(-1, 1)), ph = rand() * TAU;
+      const sx = Math.sin(th) * Math.cos(ph), sy = Math.sin(th) * Math.sin(ph), sz = Math.cos(th);
+      const r = 0.028;
+      const p = [side * 0.118 + sx * r, 0.255 + sy * r, 0.605 + sz * r];
+      const glint = sy > 0.45 && sz > 0.35;
+      const col = glint ? [1.0, 0.98, 0.95] : [0.06, 0.03, 0.06];
+      put(BIRD, p, col, [0, 0, 0], rand(), 0.9);
+    }
+  }
+
+  // 4. Delicate golden beak
+  for (let i = 0; i < 900; i++) {
+    const u = rand(); // 0 base .. 1 tip
+    const ph = rand() * TAU;
+    const rad = 0.044 * Math.pow(1 - u, 1.15);
+    const x = Math.cos(ph) * rad * 0.88;
+    const y = 0.215 + Math.sin(ph) * rad * 0.72 - 0.035 * u * u;
+    const z = 0.66 + u * 0.22;
+    const n = norm([Math.cos(ph), Math.sin(ph) + 0.3, 0.5]);
+    put(BIRD, [x, y, z], goldShade(n, 0.22), [0, 0, 0], rand(), 0.8);
+  }
+
+  // 5. Tiny glowing rose-pink heart charm carried gently beneath its beak
+  for (let i = 0; i < 950; i++) {
+    const a = rand() * TAU;
+    const fill = Math.sqrt(rand());
+    const hx = 16 * Math.pow(Math.sin(a), 3) / 16 * 0.088 * fill;
+    const hy = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16 * 0.088 * fill;
+    const hz = rnd(-0.018, 0.018) * (1 - fill * 0.5);
+    const p = [hx, 0.085 + hy, 0.84 + hz];
+    const col = mix3([1.0, 0.30, 0.56], [1.0, 0.84, 0.90], smooth(0.3, 1.0, 1 - fill) * 0.7 + rand() * 0.15);
+    put(BIRD, p, col, [0, 0, 0.35], rand(), 0.4);
+  }
+
+  // 6. Sculpted Left & Right Wings with layered primary & secondary flight feathers!
+  for (const side of [-1, 1]) {
+    // Wing membrane + layered feather blades
+    for (let i = 0; i < 7200; i++) {
+      const span = Math.pow(rand(), 0.82); // 0 shoulder .. 1 wingtip
+      const chord = rand(); // 0 leading edge .. 1 trailing edge
+      // Swept graceful bird wing silhouette
+      const wingLen = 1.48;
+      const maxChord = 0.54 * Math.sin(Math.pow(span, 0.68) * Math.PI * 0.92) + 0.12 * (1 - span);
+      // Scalloped primary feather notches along trailing edge
+      const featherCount = 11.0;
+      const notch = chord > 0.72 ? (0.045 * Math.abs(Math.sin(span * featherCount * Math.PI)) * smooth(0.25, 0.98, span)) : 0;
+      const x = side * (0.14 + span * wingLen);
+      const sweep = -0.58 * Math.pow(span, 1.25) + 0.16 * Math.sin(span * Math.PI);
+      const z = 0.18 + sweep - chord * (maxChord + notch);
+      // Natural wing camber & upward arch
+      const camber = 0.075 * Math.sin(chord * Math.PI) * (1 - 0.35 * span);
+      const arch = 0.22 * Math.sin(span * Math.PI * 0.85) + 0.08 * span;
+      const thickness = rnd(-0.016, 0.016) * (1 - 0.65 * span);
+      const y = 0.08 + arch + camber + thickness;
+
+      const n = norm([side * 0.14, 0.94, 0.22 - chord * 0.35]);
+      // Plumage gradient: luminous ivory-pearl at shoulder -> rose-blush mid -> gold-dusted tips
+      let base = mix3([1.0, 0.96, 0.97], [0.99, 0.66, 0.80], smooth(0.18, 0.85, span));
+      base = mix3(base, [1.0, 0.86, 0.62], smooth(0.68, 1.0, span) * 0.72 + smooth(0.76, 1.0, chord) * 0.35);
+      // Subtle feather barb lines
+      const barb = 0.92 + 0.12 * Math.sin(span * featherCount * TAU);
+      const col = shade(n, base.map(v => v * barb), 0.24, 24, 0.46, 0.07);
+      put(BIRD, [x, y, z], col, [side, span, 0], rand(), 0.18);
+    }
+  }
+
+  // 7. Fanned Dove / Swallow Tail Feathers
+  for (let i = 0; i < 3200; i++) {
+    const u = rand(); // 0 tail root .. 1 tail tip
+    const fan = rnd(-1, 1); // -1 left .. +1 right
+    const spread = 0.08 + 0.44 * Math.pow(u, 0.92);
+    // Slight graceful swallow-tail V notch at center
+    const tipExtend = 0.14 * Math.abs(fan);
+    const x = fan * spread;
+    const z = -0.44 - u * (0.72 + tipExtend);
+    const y = -0.02 - 0.09 * u + 0.04 * (1 - fan * fan) * u + rnd(-0.01, 0.01);
+    const n = norm([fan * 0.22, 0.95, -0.22]);
+    let base = mix3([0.99, 0.92, 0.94], [0.98, 0.56, 0.74], smooth(0.25, 0.92, u));
+    base = mix3(base, [1.0, 0.88, 0.64], smooth(0.75, 1.0, u) * 0.65);
+    const col = shade(n, base, 0.20, 20, 0.44, 0.08);
+    put(BIRD, [x, y, z], col, [0, 0, u], rand(), 0.22);
+  }
+
+  // 8. Luminous Rose-Gold & Pearl Stardust Wake trailing behind the bird
+  for (let i = 0; i < 1600; i++) {
+    const spreadX = rnd(-1.35, 1.35);
+    const spreadY = rnd(-0.55, 0.65);
+    const spreadZ = rnd(-0.3, 0.4);
+    const isGold = rand() < 0.48;
+    const col = isGold
+      ? mix3([1.0, 0.86, 0.58], [1.0, 0.97, 0.86], rand())
+      : mix3([1.0, 0.54, 0.76], [1.0, 0.90, 0.96], rand());
+    put(BIRD_TRAIL, [spreadX, spreadY, spreadZ], col, [rnd(-0.4, 0.4), rnd(-0.25, 0.45), rnd(0.8, 1.8)], rand(), rand());
+  }
 }
 
 // ============================================================================
@@ -649,6 +807,7 @@ uniform mat3 uR;
 uniform vec3 uObjPos;
 uniform float uObjRotY, uObjScale, uObjAlpha;
 uniform float uT, uF, uAsp, uPs, uBias, uHair, uMode, uScroll;
+uniform float uBirdFly, uBirdHover;
 varying vec4 vC;
 
 vec3 flow(vec3 p, float t){
@@ -663,6 +822,76 @@ void main(){
   float s = aSF.x;
   float flag = aSF.y;
   vec3 p = aPos;
+
+  if (uMode > 4.5) {
+    // 3D Bird Stardust Wake: drifts behind the wings & bursts warmly on takeoff!
+    float age = fract(uT * (0.28 + 0.45 * uBirdFly) + s);
+    float burst = 1.0 + uBirdFly * 2.4;
+    p.x += aVec.x * age * 1.3 * burst + sin(uT * 2.4 + s * 32.0) * 0.08;
+    p.y += aVec.y * age * 0.85 * burst + sin(uT * 3.1 + flag * 24.0) * 0.06;
+    p.z -= age * aVec.z * (1.25 + 1.8 * uBirdFly);
+
+    p *= uObjScale;
+    float cy = cos(uObjRotY), sy = sin(uObjRotY);
+    p = vec3(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy);
+    p += uObjPos;
+
+    vec3 q = uR * p;
+    float w = 7.4 - q.z;
+    float fade = sin(age * 3.14159265) * uObjAlpha;
+    float twinkle = 0.65 + 0.35 * sin(uT * 7.0 + s * 60.0);
+    gl_Position = vec4(q.x * uF / uAsp, (q.y + 0.08) * uF, (-q.z * 0.09) * w, w);
+    gl_PointSize = (fade < 0.02) ? 0.0 : max(1.6, uPs * (0.85 + 0.55 * flag) * 7.4 / w);
+    vC = vec4(aCol * (1.0 + 0.25 * uBirdHover + 0.35 * uBirdFly) * twinkle, fade * 0.92);
+    return;
+  }
+
+  if (uMode > 3.5) {
+    // 3D Celestial Messenger Bird with realistic flapping wings & hovering bob!
+    float wingSign = aVec.x;
+    float wingSpan = aVec.y;
+    float tailFac  = aVec.z;
+
+    float flapFreq = 4.1 + uBirdHover * 1.5 + uBirdFly * 5.2;
+    float flapAmp  = 0.48 + uBirdHover * 0.14 + uBirdFly * 0.26;
+    if (abs(wingSign) > 0.5) {
+      float shoulderX = wingSign * 0.14;
+      float dx = p.x - shoulderX;
+      float dy = p.y - 0.08;
+      float phase = uT * flapFreq - wingSpan * 1.05;
+      float ang = sin(phase) * flapAmp * wingSpan * wingSign;
+      float ca = cos(ang), sa = sin(ang);
+      p.x = shoulderX + dx * ca - dy * sa;
+      p.y = 0.08 + dx * sa + dy * ca;
+      // Subtle flexible wingtip feather sweep
+      p.z += cos(phase) * 0.065 * wingSpan * wingSpan;
+    }
+    // Gentle tail counter-balance & body hover breathing
+    p.y -= sin(uT * flapFreq) * (0.055 * tailFac + 0.032 * (1.0 - wingSpan));
+    p += (0.008 * (1.0 - 0.5 * flag)) * flow(p * 1.6 + uObjPos, uT * 1.2);
+
+    // Subtle flight pitch & banking roll
+    float bank = sin(uT * 1.15) * 0.09 - uBirdFly * 0.18;
+    float cb = cos(bank), sb = sin(bank);
+    p = vec3(p.x * cb - p.y * sb, p.x * sb + p.y * cb, p.z);
+
+    float pitch = -0.10 + 0.05 * sin(uT * flapFreq - 0.8) - uBirdFly * 0.34;
+    float cp = cos(pitch), sp = sin(pitch);
+    p = vec3(p.x, p.y * cp - p.z * sp, p.y * sp + p.z * cp);
+
+    p *= uObjScale;
+    float cy = cos(uObjRotY), sy = sin(uObjRotY);
+    p = vec3(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy);
+    p += uObjPos;
+
+    vec3 q = uR * p;
+    float w = 7.4 - q.z;
+    float glow = 1.0 + 0.20 * uBirdHover + 0.28 * uBirdFly;
+    gl_Position = vec4(q.x * uF / uAsp, (q.y + 0.08) * uF, (-q.z * 0.09 - uBias) * w, w);
+    gl_PointSize = (uObjAlpha < 0.02) ? 0.0 : (uPs * 1.04 * 7.4 / w);
+    vC = vec4(aCol * uObjAlpha * glow, uObjAlpha);
+    return;
+  }
 
   if (uMode > 2.5) {
     // Ambient deep 3D parallax starlight & rose petals wrapping infinitely with scroll!
@@ -698,7 +927,7 @@ void main(){
   float w = 7.4 - q.z;
   gl_Position = vec4(q.x * uF / uAsp, (q.y + 0.08) * uF, (-q.z * 0.09 - uBias) * w, w);
   gl_PointSize = (uObjAlpha < 0.02) ? 0.0 : (uPs * 7.4 / w);
-  vC = vec4(aCol * (0.18 + 0.82 * uObjAlpha), uObjAlpha * (1.0 - 0.42 * tip));
+  vC = vec4(aCol * ((uMode < 0.5) ? uObjAlpha : (0.18 + 0.82 * uObjAlpha)), uObjAlpha * (1.0 - 0.42 * tip));
 }`;
 
 const FS = `
@@ -731,7 +960,7 @@ gl.useProgram(prog);
 const loc = {};
 for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
 const U = {};
-for (const n of ['uR', 'uObjPos', 'uObjRotY', 'uObjScale', 'uObjAlpha', 'uT', 'uF', 'uAsp', 'uPs', 'uBias', 'uHair', 'uMode', 'uRound', 'uScroll']) {
+for (const n of ['uR', 'uObjPos', 'uObjRotY', 'uObjScale', 'uObjAlpha', 'uT', 'uF', 'uAsp', 'uPs', 'uBias', 'uHair', 'uMode', 'uRound', 'uScroll', 'uBirdFly', 'uBirdHover']) {
   U[n] = gl.getUniformLocation(prog, n);
 }
 
@@ -752,7 +981,13 @@ function bind(o) {
 }
 
 buildStaticAssets();
-const B = { frame: makeBuf(FRAME), hair: makeBuf(HAIR), ambient: makeBuf(AMBIENT) };
+const B = {
+  frame: makeBuf(FRAME),
+  hair: makeBuf(HAIR),
+  ambient: makeBuf(AMBIENT),
+  bird: makeBuf(BIRD),
+  birdTrail: makeBuf(BIRD_TRAIL),
+};
 
 // ============================================================================
 // MULTI-MEMORY GALLERY STATE + SCROLL PARALLAX CONTROLS
@@ -775,11 +1010,36 @@ let scrollTarget = 0, scrollCur = 0;
 let activeIdx = 0;
 
 const timelineEl = document.getElementById('timeline');
+const captionWrap = document.getElementById('captionWrap');
 const captionInput = document.getElementById('captionInput');
-const navCount = document.getElementById('navCount');
 const scrollHint = document.getElementById('scrollHint');
+const birdPrompt = document.getElementById('birdPrompt');
+const surpriseCurtain = document.getElementById('surpriseCurtain');
 const fileInput = document.getElementById('fileInput');
 const dropOverlay = document.getElementById('dropOverlay');
+
+let birdFlying = false;
+let birdFlyT = 0;
+let birdHover = 0;
+let birdHot = false;
+const birdScreen = { x: 0, y: 0, r: 0, visible: false };
+
+function maxScroll() {
+  return memories.length; // Extra finale slot after the last memory for the 3D messenger bird!
+}
+
+function launchBirdToSurprise() {
+  if (birdFlying) return;
+  birdFlying = true;
+  birdPrompt.classList.remove('show');
+  cv.classList.remove('hot');
+  setTimeout(() => {
+    surpriseCurtain.classList.add('show');
+  }, 440);
+  setTimeout(() => {
+    window.location.href = './surprise.html';
+  }, 1220);
+}
 
 function rebuildTimeline() {
   timelineEl.innerHTML = '';
@@ -788,17 +1048,39 @@ function rebuildTimeline() {
     d.type = 'button';
     d.className = 'dot' + (i === activeIdx ? ' active' : '');
     d.title = `Memory ${i + 1}`;
-    d.addEventListener('click', () => { scrollTarget = i; });
+    d.addEventListener('click', () => { if (!birdFlying) scrollTarget = i; });
     timelineEl.appendChild(d);
   });
+  // Final shimmering bird dot after all memories
+  const bd = document.createElement('button');
+  bd.type = 'button';
+  bd.className = 'dot bird-dot' + (activeIdx === memories.length ? ' active' : '');
+  bd.title = 'A Little Surprise ✨';
+  bd.addEventListener('click', () => { if (!birdFlying) scrollTarget = memories.length; });
+  timelineEl.appendChild(bd);
 }
 
 function syncHUD(idx) {
-  activeIdx = clamp(idx, 0, memories.length - 1);
-  navCount.textContent = `${activeIdx + 1} / ${memories.length}`;
-  if (document.activeElement !== captionInput) {
+  activeIdx = clamp(idx, 0, memories.length);
+  const onBird = activeIdx >= memories.length;
+
+  captionWrap.classList.toggle('hidden', onBird);
+  if (!onBird && document.activeElement !== captionInput) {
     captionInput.value = memories[activeIdx].caption;
   }
+
+  if (onBird) {
+    scrollHint.style.opacity = '0';
+  } else if (activeIdx === memories.length - 1) {
+    scrollHint.textContent = 'Scroll down once more… ✨';
+    scrollHint.style.opacity = '';
+    scrollHint.classList.remove('fade');
+  } else {
+    scrollHint.textContent = 'Scroll to explore memories ∨';
+    scrollHint.style.opacity = '';
+    scrollHint.classList.toggle('fade', scrollTarget > 0.25);
+  }
+
   const dots = timelineEl.children;
   for (let i = 0; i < dots.length; i++) {
     dots[i].classList.toggle('active', i === activeIdx);
@@ -811,49 +1093,86 @@ syncHUD(0);
 // Smooth wheel + touch swipe + keyboard scroll parallax!
 addEventListener('wheel', e => {
   e.preventDefault();
-  scrollTarget = clamp(scrollTarget + e.deltaY * 0.00145, 0, Math.max(0, memories.length - 1));
-  if (scrollTarget > 0.25) scrollHint.classList.add('fade');
+  if (birdFlying) return;
+  scrollTarget = clamp(scrollTarget + e.deltaY * 0.00145, 0, maxScroll());
+  if (scrollTarget > 0.25 && activeIdx < memories.length - 1) scrollHint.classList.add('fade');
 }, { passive: false });
 
 let touchY = null;
-cv.addEventListener('pointerdown', e => { touchY = e.clientY; });
+let downX = 0, downY = 0, dragDist = 0;
+
+function isOverBird(clientX, clientY) {
+  if (!birdScreen.visible || birdFlying) return false;
+  const dx = clientX - birdScreen.x;
+  const dy = clientY - birdScreen.y;
+  return Math.hypot(dx, dy) <= birdScreen.r;
+}
+
+cv.addEventListener('pointerdown', e => {
+  touchY = e.clientY;
+  downX = e.clientX;
+  downY = e.clientY;
+  dragDist = 0;
+});
+
 addEventListener('pointermove', e => {
   mouse.tx = e.clientX / W * 2 - 1;
   mouse.ty = e.clientY / H * 2 - 1;
-  if (touchY !== null) {
+  if (touchY !== null && !birdFlying) {
     const dy = touchY - e.clientY;
+    dragDist += Math.hypot(e.clientX - downX, e.clientY - downY);
+    downX = e.clientX;
+    downY = e.clientY;
     touchY = e.clientY;
-    scrollTarget = clamp(scrollTarget + dy * 0.0042, 0, Math.max(0, memories.length - 1));
-    if (scrollTarget > 0.25) scrollHint.classList.add('fade');
+    scrollTarget = clamp(scrollTarget + dy * 0.0042, 0, maxScroll());
+    if (scrollTarget > 0.25 && activeIdx < memories.length - 1) scrollHint.classList.add('fade');
   }
+  birdHot = isOverBird(e.clientX, e.clientY);
+  cv.classList.toggle('hot', birdHot);
 });
-addEventListener('pointerup', () => { touchY = null; });
+
+addEventListener('pointerup', e => {
+  if (touchY !== null && dragDist < 14 && isOverBird(e.clientX, e.clientY)) {
+    launchBirdToSurprise();
+  }
+  touchY = null;
+});
 addEventListener('pointercancel', () => { touchY = null; });
 
-document.getElementById('btnPrev').addEventListener('click', () => {
-  scrollTarget = Math.max(0, Math.round(scrollTarget) - 1);
+birdPrompt.addEventListener('click', () => launchBirdToSurprise());
+birdPrompt.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    launchBirdToSurprise();
+  }
 });
-document.getElementById('btnNext').addEventListener('click', () => {
-  scrollTarget = Math.min(memories.length - 1, Math.round(scrollTarget) + 1);
-  scrollHint.classList.add('fade');
-});
+
 captionInput.addEventListener('input', () => {
-  memories[activeIdx].caption = captionInput.value;
+  if (activeIdx < memories.length) memories[activeIdx].caption = captionInput.value;
 });
 
 addEventListener('keydown', e => {
-  if (document.activeElement === captionInput) return;
+  if (document.activeElement === captionInput || birdFlying) return;
+  if (e.key === 'Enter' && activeIdx >= memories.length) {
+    e.preventDefault();
+    launchBirdToSurprise();
+    return;
+  }
   if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
     e.preventDefault();
-    scrollTarget = Math.min(memories.length - 1, Math.round(scrollTarget) + 1);
-    scrollHint.classList.add('fade');
+    if (activeIdx >= memories.length && e.key === ' ') {
+      launchBirdToSurprise();
+      return;
+    }
+    scrollTarget = Math.min(maxScroll(), Math.round(scrollTarget) + 1);
+    if (activeIdx < memories.length - 1) scrollHint.classList.add('fade');
   } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
     e.preventDefault();
     scrollTarget = Math.max(0, Math.round(scrollTarget) - 1);
   }
 });
 
-// Add unlimited custom photos (click button or drag & drop!)
+// Add unlimited custom photos via drag & drop!
 function handleFiles(fileList) {
   const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
   if (!files.length) return;
@@ -889,7 +1208,6 @@ function handleFiles(fileList) {
   });
 }
 
-document.getElementById('btnAdd').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', e => { handleFiles(e.target.files); fileInput.value = ''; });
 
 addEventListener('dragover', e => { e.preventDefault(); dropOverlay.classList.add('active'); });
@@ -901,7 +1219,7 @@ addEventListener('drop', e => {
 });
 
 // ============================================================================
-// RENDER LOOP (Smooth 3D Scroll Parallax Gallery — Only Renders Visible Window!)
+// RENDER LOOP (Smooth 3D Scroll Parallax Gallery + Celestial Messenger Bird!)
 // ============================================================================
 let W, H, DPR;
 function resize() {
@@ -921,10 +1239,15 @@ function frameLoop(now) {
   last = now;
   t += dt;
 
-  // Silky scroll inertia + gentle magnetic snap when user slows down
+  // Silky scroll inertia + gentle magnetic snap
   scrollCur += (scrollTarget - scrollCur) * 0.085;
-  const nearest = clamp(Math.round(scrollCur), 0, memories.length - 1);
+  const nearest = clamp(Math.round(scrollCur), 0, maxScroll());
   if (nearest !== activeIdx) syncHUD(nearest);
+
+  if (birdFlying) {
+    birdFlyT = clamp(birdFlyT + dt * 0.92, 0, 1);
+  }
+  birdHover += ((birdHot ? 1 : 0) - birdHover) * 0.12;
 
   mouse.x += (mouse.tx - mouse.x) * 0.05;
   mouse.y += (mouse.ty - mouse.y) * 0.05;
@@ -935,8 +1258,12 @@ function frameLoop(now) {
   const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
 
   const asp = cv.width / cv.height;
+  const isPortrait = asp < 0.85;
+  const horizSpan = isPortrait ? 1.56 : 1.98;
+  const uF = Math.min(7.4 / 2.25, 7.4 * asp / horizSpan);
+  const mobilePsBoost = isPortrait ? Math.sqrt(1.98 / horizSpan) : 1.0;
   gl.depthMask(true);
-  gl.clearColor(0, 0, 0, 1);
+  gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
@@ -944,14 +1271,16 @@ function frameLoop(now) {
   gl.uniformMatrix3fv(U.uR, false, R);
   gl.uniform1f(U.uT, t);
   gl.uniform1f(U.uAsp, asp);
-  gl.uniform1f(U.uF, Math.min(7.4 / 2.25, 7.4 * asp / 1.98));
-  gl.uniform1f(U.uPs, Math.max(2.0, Math.min(cv.height, cv.width * 1.1) / 860 * 3.0));
+  gl.uniform1f(U.uF, uF);
+  gl.uniform1f(U.uPs, Math.max(2.0, Math.min(cv.height, cv.width * 1.1) / 860 * 3.0) * mobilePsBoost);
   gl.uniform1f(U.uHair, 1.0 + 0.35 * Math.sin(t * 0.55));
   gl.uniform1f(U.uScroll, scrollCur);
+  gl.uniform1f(U.uBirdFly, birdFlyT);
+  gl.uniform1f(U.uBirdHover, birdHover);
 
   // Pass 0: Deep ambient starlight & floating pink petals with scroll parallax
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
   gl.uniform1f(U.uMode, 3.0);
   gl.uniform1f(U.uRound, 1.0);
@@ -966,15 +1295,10 @@ function frameLoop(now) {
     if (Math.abs(d) > 1.75) continue;
     visible.push({ i, d, absD: Math.abs(d) });
   }
-  // Sort back-to-front so overlapping translucent depth looks clean
   visible.sort((a, b) => b.absD - a.absD);
 
   for (const item of visible) {
     const { i, d, absD } = item;
-    // Curated 3D parallax choreography:
-    // - Active frame (d = 0): centered at (0, 0, 0), full scale 1.0, facing viewer
-    // - Incoming next frame (d > 0): rises smoothly from below & deeper Z, alternating left/right!
-    // - Outgoing past frame (d < 0): floats gracefully upward & deeper Z, tilting slightly!
     const side = (i % 2 === 0 ? 1 : -1);
     const posX = side * Math.sin(clamp(absD, 0, 1.4) * Math.PI * 0.62) * 1.15;
     const posY = -d * 2.85;
@@ -1003,7 +1327,7 @@ function frameLoop(now) {
     // Frosty hairline fringe pass for this frame's corner lilies
     if (alpha > 0.25) {
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
       gl.uniform1f(U.uMode, 2.0);
       gl.uniform1f(U.uRound, 0.0);
@@ -1013,20 +1337,75 @@ function frameLoop(now) {
     }
   }
 
+  // Pass 2: 3D Celestial Messenger Bird appearing after the last memory!
+  const birdD = memories.length - scrollCur;
+  const birdPresence = smooth(1.25, 0.02, birdD);
+  if (birdPresence > 0.01) {
+    const flyEase = birdFlyT * birdFlyT * (3 - 2 * birdFlyT);
+    const flyArc = Math.pow(birdFlyT, 1.65);
+
+    // Glides in from the lower-left distance into center, hovers gracefully, then swoops off on click!
+    const bx = -1.65 * (1 - birdPresence) + Math.sin(t * 0.95) * 0.22 * (1 - flyEase) + flyArc * 2.4;
+    const by = -1.45 * (1 - birdPresence) + Math.sin(t * 1.85) * 0.11 * (1 - flyEase) + 0.12 + flyArc * 2.6;
+    const bz = -2.2 * (1 - birdPresence) + 0.15 + Math.cos(t * 0.85) * 0.14 * (1 - flyEase) + flyArc * 3.8;
+    // Slight graceful 3/4 view so wings, body, beak & heart charm are clearly readable
+    const bRotY = -0.58 + Math.sin(t * 0.72) * 0.22 + mouse.x * 0.35 + flyEase * 0.85;
+    const bScale = (0.58 + 0.42 * birdPresence) * (1.0 + 0.08 * birdHover) * (1.0 + 0.32 * flyEase);
+    const bAlpha = birdPresence * (1.0 - smooth(0.62, 1.0, birdFlyT));
+
+    gl.uniform3f(U.uObjPos, bx, by, bz);
+    gl.uniform1f(U.uObjRotY, bRotY);
+    gl.uniform1f(U.uObjScale, bScale);
+    gl.uniform1f(U.uObjAlpha, bAlpha);
+
+    // Luminous stardust wake behind the bird
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.uniform1f(U.uMode, 5.0);
+    gl.uniform1f(U.uRound, 1.0);
+    gl.uniform1f(U.uBias, 0.0);
+    bind(B.birdTrail);
+    gl.drawArrays(gl.POINTS, 0, B.birdTrail.n);
+
+    // Sculpted 3D point-lines bird
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.uniform1f(U.uMode, 4.0);
+    gl.uniform1f(U.uRound, 1.0);
+    gl.uniform1f(U.uBias, 0.0);
+    bind(B.bird);
+    gl.drawArrays(gl.POINTS, 0, B.bird.n);
+
+    // Project bird 3D center into 2D screen coordinates for accurate click/tap hit-testing
+    const qx = R[0] * bx + R[3] * by + R[6] * bz;
+    const qy = R[1] * bx + R[4] * by + R[7] * bz;
+    const qz = R[2] * bx + R[5] * by + R[8] * bz;
+    const w = 7.4 - qz;
+    if (w > 0.2 && birdPresence > 0.45 && !birdFlying) {
+      const ndcX = (qx * uF / asp) / w;
+      const ndcY = ((qy + 0.08) * uF) / w;
+      birdScreen.x = (ndcX * 0.5 + 0.5) * W;
+      birdScreen.y = (0.5 - ndcY * 0.5) * H;
+      birdScreen.r = Math.max(115, Math.min(W, H) * 0.24);
+      birdScreen.visible = true;
+    } else {
+      birdScreen.visible = false;
+    }
+
+    birdPrompt.classList.toggle('show', birdPresence > 0.65 && !birdFlying);
+  } else {
+    birdScreen.visible = false;
+    birdPrompt.classList.remove('show');
+    if (birdHot) {
+      birdHot = false;
+      cv.classList.remove('hot');
+    }
+  }
+
   requestAnimationFrame(frameLoop);
 }
 requestAnimationFrame(frameLoop);
-
-// Smooth fade transition into Plan a Date page
-const btnPlanDate = document.getElementById('btnPlanDate');
-const dateCurtain = document.getElementById('dateCurtain');
-if (btnPlanDate && dateCurtain) {
-  btnPlanDate.addEventListener('click', e => {
-    e.preventDefault();
-    dateCurtain.classList.add('show');
-    setTimeout(() => { window.location.href = './plan-date.html'; }, 820);
-  });
-}
 </script>
 </body>
 </html>
