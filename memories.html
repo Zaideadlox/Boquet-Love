@@ -141,6 +141,47 @@
   .caption-input:focus { border-bottom-color: rgba(255, 206, 220, 0.78); }
   .caption-input::placeholder { color: rgba(248, 210, 220, 0.45); }
 
+  /* Floating romantic controls for playable video memory */
+  .video-controls {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 4px;
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  .video-controls.show {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+  .vid-btn {
+    appearance: none;
+    border: 1px solid rgba(255, 204, 220, 0.42);
+    background: rgba(34, 10, 24, 0.62);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #fff2f6;
+    font-family: 'Quicksand', system-ui, sans-serif;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 220, 232, 0.18);
+    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  }
+  .vid-btn:hover {
+    background: rgba(196, 54, 88, 0.52);
+    border-color: rgba(255, 220, 232, 0.78);
+    transform: translateY(-1px);
+  }
+  .vid-btn:active { transform: scale(0.96); }
+
   /* Ethereal floating prompt for the 3D bird finale */
   .bird-prompt {
     position: fixed;
@@ -246,8 +287,12 @@
   </div>
 
   <div class="hud">
+    <div class="video-controls" id="videoControls">
+      <button class="vid-btn" id="vidPlayBtn" type="button">❚❚ Pause</button>
+      <button class="vid-btn" id="vidMuteBtn" type="button">🔇 Tap for Sound</button>
+    </div>
     <div class="caption-wrap" id="captionWrap">
-      <input class="caption-input" id="captionInput" type="text" value="Memory 1 — Golden Hour ♡" aria-label="Memory caption" placeholder="Write a memory caption...">
+      <input class="caption-input" id="captionInput" type="text" value="Foto Pertama Ketemu ♡" aria-label="Memory caption" placeholder="Write a memory caption...">
     </div>
   </div>
   <div class="bird-prompt" id="birdPrompt" role="button" tabindex="0" aria-label="Follow the bird to your surprise">
@@ -964,6 +1009,209 @@ for (const n of ['uR', 'uObjPos', 'uObjRotY', 'uObjScale', 'uObjAlpha', 'uT', 'u
   U[n] = gl.getUniformLocation(prog, n);
 }
 
+// Crisp 3D Textured Quad Shader for Photos & Playable Video inside the Ornate Frame!
+const QVS = `
+precision highp float;
+attribute vec3 aPos;
+attribute vec2 aUv;
+uniform mat3 uR;
+uniform vec3 uObjPos;
+uniform float uObjRotY, uObjScale, uF, uAsp;
+varying vec2 vUv;
+void main(){
+  vec3 p = aPos * uObjScale;
+  float cy = cos(uObjRotY), sy = sin(uObjRotY);
+  p = vec3(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy);
+  p += uObjPos;
+  vec3 q = uR * p;
+  float w = 7.4 - q.z;
+  gl_Position = vec4(q.x * uF / uAsp, (q.y + 0.08) * uF, (-q.z * 0.09) * w, w);
+  vUv = aUv;
+}`;
+
+const QFS = `
+precision mediump float;
+uniform sampler2D uTex;
+uniform vec2 uUvScale;
+uniform vec2 uUvOffset;
+uniform float uAlpha;
+varying vec2 vUv;
+void main(){
+  vec2 uv = vUv * uUvScale + uUvOffset;
+  vec4 tex = texture2D(uTex, uv);
+  // Subtle warm vignette around inner frame border
+  vec2 d = (vUv - 0.5) * 2.0;
+  float vig = 1.0 - 0.14 * dot(d, d);
+  vec3 col = tex.rgb * vig;
+  gl_FragColor = vec4(col * uAlpha, uAlpha);
+}`;
+
+const quadProg = gl.createProgram();
+gl.attachShader(quadProg, compileShader(gl.VERTEX_SHADER, QVS));
+gl.attachShader(quadProg, compileShader(gl.FRAGMENT_SHADER, QFS));
+gl.linkProgram(quadProg);
+if (!gl.getProgramParameter(quadProg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(quadProg));
+
+const qLoc = {
+  aPos: gl.getAttribLocation(quadProg, 'aPos'),
+  aUv: gl.getAttribLocation(quadProg, 'aUv'),
+};
+const QU = {};
+for (const n of ['uR', 'uObjPos', 'uObjRotY', 'uObjScale', 'uF', 'uAsp', 'uTex', 'uUvScale', 'uUvOffset', 'uAlpha']) {
+  QU[n] = gl.getUniformLocation(quadProg, n);
+}
+
+const WIN_ASP = (WIN_X * 2) / (WIN_Y1 - WIN_Y0);
+const QUAD_Z = 0.028;
+const quadBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+  -WIN_X, WIN_Y0, QUAD_Z,  0, 0,
+   WIN_X, WIN_Y0, QUAD_Z,  1, 0,
+  -WIN_X, WIN_Y1, QUAD_Z,  0, 1,
+  -WIN_X, WIN_Y1, QUAD_Z,  0, 1,
+   WIN_X, WIN_Y0, QUAD_Z,  1, 0,
+   WIN_X, WIN_Y1, QUAD_Z,  1, 1,
+]), gl.STATIC_DRAW);
+
+function computeCoverUV(mediaW, mediaH) {
+  if (!mediaW || !mediaH) return { scale: [1, 1], offset: [0, 0] };
+  const mediaAsp = mediaW / mediaH;
+  if (mediaAsp > WIN_ASP) {
+    const sx = WIN_ASP / mediaAsp;
+    return { scale: [sx, 1], offset: [(1 - sx) * 0.5, 0] };
+  }
+  const sy = mediaAsp / WIN_ASP;
+  return { scale: [1, sy], offset: [0, (1 - sy) * 0.5] };
+}
+
+function createPlaceholderTexture() {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([42, 16, 30, 255]));
+  return tex;
+}
+
+function uploadTextureSource(tex, src) {
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+}
+
+function makePhotoMemory(caption, src) {
+  const tex = createPlaceholderTexture();
+  const mem = {
+    caption,
+    type: 'image',
+    tex,
+    uv: { scale: [1, 1], offset: [0, 0] },
+    isDefault: false,
+  };
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    uploadTextureSource(tex, img);
+    mem.uv = computeCoverUV(img.naturalWidth || img.width, img.naturalHeight || img.height);
+  };
+  img.src = src;
+  return mem;
+}
+
+function makeVideoMemory(caption, videoSrc, posterSrc) {
+  const tex = createPlaceholderTexture();
+  const video = document.createElement('video');
+  video.src = videoSrc;
+  video.loop = true;
+  video.muted = true;
+  video.playsInline = true;
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
+  video.preload = 'auto';
+  video.crossOrigin = 'anonymous';
+
+  const mem = {
+    caption,
+    type: 'video',
+    tex,
+    video,
+    videoReady: false,
+    uv: { scale: [1, 1], offset: [0, 0] },
+    isDefault: false,
+  };
+
+  if (posterSrc) {
+    const poster = new Image();
+    poster.crossOrigin = 'anonymous';
+    poster.onload = () => {
+      if (!mem.videoReady) {
+        uploadTextureSource(tex, poster);
+        mem.uv = computeCoverUV(poster.naturalWidth || poster.width, poster.naturalHeight || poster.height);
+      }
+    };
+    poster.src = posterSrc;
+  }
+
+  video.addEventListener('loadeddata', () => {
+    mem.videoReady = true;
+    mem.uv = computeCoverUV(video.videoWidth, video.videoHeight);
+    uploadTextureSource(tex, video);
+  });
+  return mem;
+}
+
+function drawMediaQuad(mem, R, posX, posY, posZ, rotY, scale, alpha, uF, asp) {
+  if (mem.type === 'video' && mem.video && mem.video.readyState >= 2) {
+    mem.videoReady = true;
+    if (mem.video.videoWidth && mem.video.videoHeight) {
+      mem.uv = computeCoverUV(mem.video.videoWidth, mem.video.videoHeight);
+    }
+    uploadTextureSource(mem.tex, mem.video);
+  }
+
+  // Disable extra point-cloud attributes before switching to quadProg
+  if (loc.aCol >= 0) gl.disableVertexAttribArray(loc.aCol);
+  if (loc.aVec >= 0) gl.disableVertexAttribArray(loc.aVec);
+  if (loc.aSF >= 0) gl.disableVertexAttribArray(loc.aSF);
+
+  gl.useProgram(quadProg);
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(true);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.enableVertexAttribArray(qLoc.aPos);
+  gl.vertexAttribPointer(qLoc.aPos, 3, gl.FLOAT, false, 20, 0);
+  gl.enableVertexAttribArray(qLoc.aUv);
+  gl.vertexAttribPointer(qLoc.aUv, 2, gl.FLOAT, false, 20, 12);
+
+  gl.uniformMatrix3fv(QU.uR, false, R);
+  gl.uniform3f(QU.uObjPos, posX, posY, posZ);
+  gl.uniform1f(QU.uObjRotY, rotY);
+  gl.uniform1f(QU.uObjScale, scale);
+  gl.uniform1f(QU.uF, uF);
+  gl.uniform1f(QU.uAsp, asp);
+  gl.uniform2f(QU.uUvScale, mem.uv.scale[0], mem.uv.scale[1]);
+  gl.uniform2f(QU.uUvOffset, mem.uv.offset[0], mem.uv.offset[1]);
+  gl.uniform1f(QU.uAlpha, alpha);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, mem.tex);
+  gl.uniform1i(QU.uTex, 0);
+
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+  if (qLoc.aUv >= 0) gl.disableVertexAttribArray(qLoc.aUv);
+  gl.useProgram(prog);
+}
+
 function makeBuf(arr) {
   const b = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -992,19 +1240,13 @@ const B = {
 // ============================================================================
 // MULTI-MEMORY GALLERY STATE + SCROLL PARALLAX CONTROLS
 // ============================================================================
-const starterCaptions = [
-  'Memory 1 — Golden Hour Together ♡',
-  'Memory 2 — Under the Starlight ♡',
-  'Memory 3 — Sakura Evening ♡',
-  'Memory 4 — By the Horizon ♡',
-  'Memory 5 — Warm Lantern Glow ♡',
+const memories = [
+  makePhotoMemory('Foto Pertama Ketemu ♡', './memories/foto-pertama-ketemu.jpg'),
+  makePhotoMemory('PAP Pertama Kamu ke Aku ♡', './memories/pap-pertama-kamu-ke-aku.jpg'),
+  makePhotoMemory('Foto Bareng Christmas ♡', './memories/foto-bareng-christmas.jpg'),
+  makePhotoMemory('Foto yang Paling Gemes ♡', './memories/foto-yang-paling-gemes.jpg'),
+  makeVideoMemory('Video yg Paling Aku Suka ♡', './memories/video-yg-paling-aku-suka.mp4', './memories/video-yg-paling-aku-suka-poster.jpg'),
 ];
-
-const memories = starterCaptions.map((caption, i) => ({
-  caption,
-  photoBuf: buildPhotoBuffer(makeStarterMemoryCanvas(i), 10000 + i * 99991),
-  isDefault: true,
-}));
 
 let scrollTarget = 0, scrollCur = 0;
 let activeIdx = 0;
@@ -1012,11 +1254,71 @@ let activeIdx = 0;
 const timelineEl = document.getElementById('timeline');
 const captionWrap = document.getElementById('captionWrap');
 const captionInput = document.getElementById('captionInput');
+const videoControls = document.getElementById('videoControls');
+const vidPlayBtn = document.getElementById('vidPlayBtn');
+const vidMuteBtn = document.getElementById('vidMuteBtn');
 const scrollHint = document.getElementById('scrollHint');
 const birdPrompt = document.getElementById('birdPrompt');
 const surpriseCurtain = document.getElementById('surpriseCurtain');
 const fileInput = document.getElementById('fileInput');
 const dropOverlay = document.getElementById('dropOverlay');
+
+function getActiveVideo() {
+  const m = memories[activeIdx];
+  return (m && m.type === 'video' && m.video) ? m.video : null;
+}
+
+function updateVideoButtons() {
+  const v = getActiveVideo();
+  videoControls.classList.toggle('show', Boolean(v));
+  if (!v) return;
+  vidPlayBtn.textContent = v.paused ? '▶ Play' : '❚❚ Pause';
+  vidMuteBtn.textContent = v.muted ? '🔇 Tap for Sound' : '🔊 Sound On';
+}
+
+function syncVideosForActiveIndex() {
+  memories.forEach((m, i) => {
+    if (m.type !== 'video' || !m.video) return;
+    if (i === activeIdx) {
+      const p = m.video.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } else if (!m.video.paused) {
+      m.video.pause();
+    }
+  });
+  updateVideoButtons();
+}
+
+vidPlayBtn.addEventListener('click', () => {
+  const v = getActiveVideo();
+  if (!v) return;
+  if (v.paused) {
+    const p = v.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } else {
+    v.pause();
+  }
+  updateVideoButtons();
+});
+
+vidMuteBtn.addEventListener('click', () => {
+  const v = getActiveVideo();
+  if (!v) return;
+  v.muted = !v.muted;
+  if (v.paused && !v.muted) {
+    const p = v.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  }
+  updateVideoButtons();
+});
+
+memories.forEach(m => {
+  if (m.type === 'video' && m.video) {
+    m.video.addEventListener('play', updateVideoButtons);
+    m.video.addEventListener('pause', updateVideoButtons);
+    m.video.addEventListener('volumechange', updateVideoButtons);
+  }
+});
 
 let birdFlying = false;
 let birdFlyT = 0;
@@ -1085,6 +1387,7 @@ function syncHUD(idx) {
   for (let i = 0; i < dots.length; i++) {
     dots[i].classList.toggle('active', i === activeIdx);
   }
+  syncVideosForActiveIndex();
 }
 
 rebuildTimeline();
@@ -1132,8 +1435,27 @@ addEventListener('pointermove', e => {
 });
 
 addEventListener('pointerup', e => {
-  if (touchY !== null && dragDist < 14 && isOverBird(e.clientX, e.clientY)) {
-    launchBirdToSurprise();
+  if (touchY !== null && dragDist < 14) {
+    if (isOverBird(e.clientX, e.clientY)) {
+      launchBirdToSurprise();
+    } else if (e.target === cv) {
+      const v = getActiveVideo();
+      if (v) {
+        if (v.muted) {
+          v.muted = false;
+          if (v.paused) {
+            const p = v.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+        } else if (v.paused) {
+          const p = v.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } else {
+          v.pause();
+        }
+        updateVideoButtons();
+      }
+    }
   }
   touchY = null;
 });
@@ -1172,40 +1494,28 @@ addEventListener('keydown', e => {
   }
 });
 
-// Add unlimited custom photos via drag & drop!
+// Add unlimited custom photos or videos via drag & drop!
 function handleFiles(fileList) {
-  const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+  const files = Array.from(fileList).filter(f => f.type.startsWith('image/') || f.type.startsWith('video/'));
   if (!files.length) return;
-  const hadOnlyDefaults = memories.every(m => m.isDefault);
-  let loaded = 0;
-  const startIdx = hadOnlyDefaults ? 0 : memories.length;
+  const startIdx = memories.length;
 
-  files.forEach((file, idx) => {
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const img = new Image();
-      img.onload = () => {
-        if (hadOnlyDefaults && loaded === 0) {
-          memories.forEach(m => gl.deleteBuffer(m.photoBuf.b));
-          memories.length = 0;
-        }
-        const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
-        memories.push({
-          caption: cleanName || `Our Memory #${memories.length + 1} ♡`,
-          photoBuf: buildPhotoBuffer(img, Date.now() + idx * 7919),
-          isDefault: false,
-        });
-        loaded++;
-        if (loaded === files.length) {
-          rebuildTimeline();
-          scrollTarget = Math.min(startIdx, memories.length - 1);
-          syncHUD(Math.round(scrollTarget));
-        }
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
+  files.forEach(file => {
+    const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+    const url = URL.createObjectURL(file);
+    if (file.type.startsWith('video/')) {
+      const m = makeVideoMemory(cleanName || `Our Video #${memories.length + 1} ♡`, url, null);
+      m.video.addEventListener('play', updateVideoButtons);
+      m.video.addEventListener('pause', updateVideoButtons);
+      m.video.addEventListener('volumechange', updateVideoButtons);
+      memories.push(m);
+    } else {
+      memories.push(makePhotoMemory(cleanName || `Our Memory #${memories.length + 1} ♡`, url));
+    }
   });
+  rebuildTimeline();
+  scrollTarget = Math.min(startIdx, memories.length - 1);
+  syncHUD(Math.round(scrollTarget));
 }
 
 fileInput.addEventListener('change', e => { handleFiles(e.target.files); fileInput.value = ''; });
@@ -1312,7 +1622,7 @@ function frameLoop(now) {
     gl.uniform1f(U.uObjScale, scale);
     gl.uniform1f(U.uObjAlpha, alpha);
 
-    // Opaque point cloud pass (Frame + Memory Photo)
+    // Opaque point cloud pass (Ornate 3D Rose-Gold Frame + Corner Flowers)
     gl.disable(gl.BLEND);
     gl.depthMask(true);
     gl.uniform1f(U.uMode, 0.0);
@@ -1321,8 +1631,8 @@ function frameLoop(now) {
     bind(B.frame);
     gl.drawArrays(gl.POINTS, 0, B.frame.n);
 
-    bind(memories[i].photoBuf);
-    gl.drawArrays(gl.POINTS, 0, memories[i].photoBuf.n);
+    // Crisp 3D Memory Photo or Playable Video inside the frame window
+    drawMediaQuad(memories[i], R, posX, posY, posZ, rotY, scale, alpha, uF, asp);
 
     // Frosty hairline fringe pass for this frame's corner lilies
     if (alpha > 0.25) {
